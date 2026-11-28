@@ -6,6 +6,7 @@ GP Bikes stores your best lap for every track and bike in `records.ini`. This pa
 
 - **Track view**: pick a track and see the best lap in each category, sorted by time with the gap to the fastest, plus the full list of bikes you have ridden there.
 - **Compare bikes**: pick two bikes and see every track where you have a lap with both, the gap on each one, how many tracks each bike wins and the average difference.
+- **Telemetry**: load the CSV files recorded by GP Bikes' built-in telemetry plugin and overlay two laps: speed, time delta, throttle, front brake, gear and lateral G along the track, a track map coloured by where each lap gains time, and a sector table with the ideal lap.
 
 Bikes are grouped into categories from their folder name (MotoGP, Classic MotoGP, Moto2, WorldSBK, stock superbikes, supersport and middleweight, minibikes). You can reassign any bike from the page; the choice is kept in your browser.
 
@@ -25,16 +26,39 @@ Tip: right-click the `.bat` file and choose *Send to > Desktop (create shortcut)
 
 Open `index.html` and use **Load records.ini** to pick the file from your profile folder.
 
+## Telemetry
+
+GP Bikes ships a telemetry plugin (`plugins\telemetry64.dlo`) that records every session to `Documents\PiBoSo\GP Bikes\logdata.csv` in PiBoSo CSV format. Out of the box it samples at 10 Hz and overwrites the same file each session.
+
+To keep every session and get finer data, copy [`config/telemetry.ini`](config/telemetry.ini) into the game's `plugins` folder. It sets:
+
+| Key | Value | Effect |
+| --- | --- | --- |
+| `sample_rate` | `50` | Samples per second (default 10). |
+| `unique_filename` | `1` | One dated file per session instead of overwriting `logdata.csv`. |
+| `disable` | `0` | Set to `1` to turn the plugin off. |
+
+`Open records.bat` loads the six most recent sessions automatically. Any other file can be added with **Add telemetry CSV** or by dropping it on the page.
+
+How the comparison works:
+
+- Laps are split at the finish-line markers stored in the file.
+- Both laps are resampled every 2 m of track distance, so laps from different bikes line up on the same corners.
+- Sectors are equal-length slices of the track; the ideal lap adds up the best time in each.
+- Laps more than 12% slower than the best of their session (crashes, pit stops) are marked invalid and left out of the bests.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `index.html` | The page. Self-contained: no build step, no server. |
-| `update_records.ps1` | Converts `records.ini` into `records_data.js` and opens the page. |
+| `update_records.ps1` | Converts `records.ini` and the latest telemetry files into `records_data.js` and `telemetry_data.js`, then opens the page. |
+| `config/telemetry.ini` | Suggested settings for the game's telemetry plugin. |
 | `Open records.bat` | Double-click launcher for the script. |
-| `records_data.js` | Generated locally, ignored by Git. |
+| `records_data.js`, `telemetry_data.js` | Generated locally, ignored by Git. |
 
 ## Limitations
 
-- `records.ini` only stores the total lap time, so sector times are not available.
+- `records.ini` only stores the total lap time; sector times come from telemetry files.
+- Lean angle is not part of the telemetry file, so it cannot be shown.
 - Category detection is name based; bikes with unusual folder names fall into *Other* until you reassign them.
