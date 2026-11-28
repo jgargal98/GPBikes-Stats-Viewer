@@ -126,6 +126,10 @@ table{font-size:13px}th,td{padding:6px 4px}
 #tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
 .maptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .maptabs button{border:0;border-radius:0;background:transparent;min-height:40px;font-size:14px}
+.maplap{display:flex;gap:6px;padding:8px 10px 0}
+.maplap[hidden]{display:none}
+.maplap button{min-height:32px;font-size:13px;padding:0 10px}
+.maplap button[aria-pressed=true]{background:#232a32;border-color:#4b5560}
 .maptabs button[aria-pressed=true]{background:#232a32;box-shadow:inset 0 -2px var(--a)}
 #tMap .zl{fill:var(--ink);font:12px "IBM Plex Mono",monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 .rampbar{display:inline-block;width:70px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf)}
@@ -233,6 +237,11 @@ tr.ideal td{color:var(--dim);font-style:italic}
             <button data-map="brake" aria-pressed="false">Braking</button>
             <button data-map="speed" aria-pressed="false">Speed</button>
             <button data-map="gear" aria-pressed="false">Gear</button>
+          </div>
+          <div class="maplap" id="mapLap" role="group" aria-label="Lap shown on the map" hidden>
+            <button data-lap="a" aria-pressed="false"><span class="la">A</span></button>
+            <button data-lap="b" aria-pressed="false"><span class="lb">B</span></button>
+            <button data-lap="diff" aria-pressed="true">A vs B</button>
           </div>
           <svg id="tMap" aria-label="Track map"></svg>
           <div class="maplegend" id="mapLegend"></div>
@@ -637,6 +646,9 @@ function drawMap(){
   const svg=$("tMap");if(!svg||!T.ra)return;
   const mode=T.mapMode||"delta";
   document.querySelectorAll("#mapTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.map===mode));
+  const lapSel=T.rb?(T.mapLap||"diff"):"a",show=lapSel==="b"?T.rb:T.ra;
+  $("mapLap").hidden=!(mode==="speed"||mode==="gear")||!T.rb;
+  document.querySelectorAll("#mapLap button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lap===lapSel));
   const W=svg.clientWidth,H=svg.clientHeight,r=T.ra,n=r.x.length;
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);y0=Math.min(y0,r.y[i]);y1=Math.max(y1,r.y[i])}
   const s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
@@ -644,12 +656,16 @@ function drawMap(){
   // Unit normal to the track at i, so A and B marks sit on either side of the line
   const N=i=>{const [ax,ay]=P(i-3),[bx,by]=P(i+3),dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]};
   const seg=Math.max(1,Math.round((mode==="delta"?50:10)/STEP));let out="";
-  let vlo=1e9,vhi=0;if(mode==="speed")for(let i=0;i<n;i++){vlo=Math.min(vlo,r.speed[i]);vhi=Math.max(vhi,r.speed[i])}
+  let vlo=1e9,vhi=0;if(mode==="speed")for(let i=0;i<n;i++){vlo=Math.min(vlo,show.speed[i]);vhi=Math.max(vhi,show.speed[i])}
+  // Diverging colour for A vs B: orange where A is ahead, teal where B is, grey when level
+  const mix=(f,col)=>`color-mix(in srgb, ${col} ${Math.round(25+75*Math.min(1,f))}%, var(--even))`;
   for(let i=0;i+seg<n;i+=seg){
     const [ax,ay]=P(i),[bx,by]=P(i+seg);let c="var(--even)",w=4;
     if(mode==="delta"){const gain=T.delta?T.delta[i+seg]-T.delta[i]:0;c=!T.delta||Math.abs(gain)<.005?"var(--even)":gain>0?"var(--a)":"var(--b)"}
-    else if(mode==="speed")c=ramp((r.speed[i]-vlo)/(vhi-vlo||1));
-    else if(mode==="gear")c=ramp((Math.round(r.gear[i])-1)/5); // same ramp as speed, so the A/B colours keep their meaning
+    else if(mode==="speed"&&lapSel==="diff"){const dv=T.ra.speed[i]-T.rb.speed[i];c=Math.abs(dv)<2?"var(--even)":mix(Math.abs(dv)/25,dv>0?"var(--a)":"var(--b)")}
+    else if(mode==="speed")c=ramp((show.speed[i]-vlo)/(vhi-vlo||1));
+    else if(mode==="gear"&&lapSel==="diff"){const dg=Math.round(T.ra.gear[i])-Math.round(T.rb.gear[i]);c=!dg?"var(--even)":dg>0?"var(--a)":"var(--b)"}
+    else if(mode==="gear")c=ramp((Math.round(show.gear[i])-1)/5); // same ramp as speed, so the A/B colours keep their meaning
     else {c="#3a414b";w=6}
     out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
   }
@@ -668,13 +684,16 @@ function drawMap(){
   }
   if(mode!=="brake")for(let k=0;k<T.sectors;k++){const [sx,sy]=P(Math.round(k*(n-1)/T.sectors));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
   svg.innerHTML=out+`<circle id="mapCur" r="6" cx="-20" cy="-20" class="mcur"/>`;
-  renderMapSide(mode,vlo,vhi);
+  renderMapSide(mode,vlo,vhi,lapSel);
 }
-function renderMapSide(mode,vlo,vhi){
+function renderMapSide(mode,vlo,vhi,lapSel){
+  const which=lapSel==="b"?`<span class="lb">Lap B</span>`:`<span class="la">Lap A</span>`;
   const leg=$("mapLegend"),list=$("zoneList");
   if(mode==="delta")leg.innerHTML=`<span class="la">■</span> A gains time · <span class="lb">■</span> B gains time · grey: even`;
-  else if(mode==="speed")leg.innerHTML=`Lap A speed <span class="rampbar"></span> ${vlo.toFixed(0)}–${vhi.toFixed(0)} km/h`;
-  else if(mode==="gear")leg.innerHTML="Lap A gear: "+[1,2,3,4,5,6].map(g=>`<span style="color:${ramp((g-1)/5)}">■</span> ${g}`).join(" ");
+  else if(mode==="speed"&&lapSel==="diff")leg.innerHTML=`Speed: <span class="la">■</span> A faster · <span class="lb">■</span> B faster · grey: within 2 km/h (stronger colour = bigger gap, up to 25 km/h)`;
+  else if(mode==="speed")leg.innerHTML=`${which} speed <span class="rampbar"></span> ${vlo.toFixed(0)}–${vhi.toFixed(0)} km/h`;
+  else if(mode==="gear"&&lapSel==="diff")leg.innerHTML=`Gear: <span class="la">■</span> A in a higher gear · <span class="lb">■</span> B in a higher gear · grey: same`;
+  else if(mode==="gear")leg.innerHTML=which+" gear: "+[1,2,3,4,5,6].map(g=>`<span style="color:${ramp((g-1)/5)}">■</span> ${g}`).join(" ");
   else leg.innerHTML=`◆ brake on · ○ throttle back on (30%) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   if(mode!=="brake"){list.hidden=true;list.innerHTML="";return}
   list.hidden=false;
@@ -717,6 +736,7 @@ $("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTr
 $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
 $("mapTabs").onclick=e=>{const b=e.target.closest("[data-map]");if(b){T.mapMode=b.dataset.map;drawMap();setCursor(T.cursor)}};
+$("mapLap").onclick=e=>{const b=e.target.closest("[data-lap]");if(b){T.mapLap=b.dataset.lap;drawMap();setCursor(T.cursor)}};
 $("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(r)setCursor(+r.dataset.i)};
 $("swapAB").onclick=()=>{[T.a,T.b]=[T.b,T.a];render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;render()};
