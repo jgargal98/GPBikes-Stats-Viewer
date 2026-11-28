@@ -129,6 +129,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 #teleRead i{font-style:normal}
 #teleRead b{color:var(--ink);font-weight:500}
 td.pb{color:#b45cff;font-weight:600}
+td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
 tr.isb td:first-child{box-shadow:inset 2px 0 var(--b)}
@@ -222,7 +223,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into equal-length sectors. Purple marks the best time in each column and the last row adds them up. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
+      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -513,14 +514,18 @@ function renderSectors(A,len){
   const ok=rows;
   const best=[...Array(nS)].map((_,k)=>Math.min(...ok.map(r=>r.s[k]).filter(v=>!isNaN(v))));
   const bestLap=Math.min(...ok.map(r=>r.l.time));
-  const ideal=best.reduce((x,y)=>x+y,0);
+  // Ideal laps only make sense per bike: one row each, from that bike's own best sectors
+  const bikes=[...new Set(rows.map(r=>r.l.s.vehicle))];
+  const own=Object.fromEntries(bikes.map(b=>{const rs=rows.filter(r=>r.l.s.vehicle===b);
+    const bs=[...Array(nS)].map((_,k)=>{const v=rs.map(r=>r.s[k]).filter(x=>!isNaN(x));return v.length?Math.min(...v):NaN});
+    return [b,{bs,lap:Math.min(...rs.map(r=>r.l.time)),ideal:bs.reduce((x,y)=>x+y,0)}]}));
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th>Use</th></tr>`;
   $("secBody").innerHTML=rows.sort((x,y)=>x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
     <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span></td><td>${esc(l.s.vehicle)}</td>
-    ${s.map((v,k)=>`<td class="n${v===best[k]?" pb":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
-    <td class="n${l.time===bestLap?" pb":""}">${fmt(l.time)}</td>
+    ${s.map((v,k)=>`<td class="n${v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
+    <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
-    +`<tr class="ideal"><td colspan="2">Ideal lap (best sectors)</td>${best.map(v=>`<td class="n">${v.toFixed(3)}</td>`).join("")}<td class="n">${fmt(ideal)}</td><td></td></tr>`;
+    +bikes.map(b=>{const o=own[b];return `<tr class="ideal"><td>Ideal lap</td><td>${esc(b)}</td>${o.bs.map(v=>`<td class="n">${isNaN(v)?"—":v.toFixed(3)}</td>`).join("")}<td class="n">${isNaN(o.ideal)?"—":fmt(o.ideal)}</td><td class="n">${isNaN(o.ideal)?"":"−"+(o.lap-o.ideal).toFixed(3)}</td></tr>`}).join("");
 }
 
 // --- Charts --------------------------------------------------------------

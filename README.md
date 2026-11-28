@@ -44,7 +44,7 @@ How the comparison works:
 
 - Laps are split at the finish-line markers stored in the file.
 - Both laps are resampled every 2 m of track distance, so laps from different bikes line up on the same corners.
-- Sectors are equal-length slices of the track; the ideal lap adds up the best time in each.
+- Sectors are equal-length slices of the track. Each bike gets its own ideal lap from its best time in each sector; purple marks the best of any bike, green the best of that bike.
 - Every lap counts. A sector where the track position leaps ahead faster than the bike can move (the rider left the track and rejoined further on) is shown as *cut* and left out of the bests.
 
 ## Files
