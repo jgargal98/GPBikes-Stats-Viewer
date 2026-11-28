@@ -10,16 +10,16 @@
 /* VOICE work: a data-analysis sheet for comparing laps, sober and exact
    IDEA a telemetry analysis screen (MoTeC-style): graph paper, hairline rules, monospaced readouts, overlay colours for two laps
    PICTURE per-track ladder of best laps as thin traces on a time scale; delta channel for two bikes in compare view
-   COLOUR graphite ground with faint grid, light ink, channel colours amber (A) and steel blue (B), soft green for the fastest
+   COLOUR graphite ground with faint grid, light ink, channel colours papaya orange (A) and teal (B) as on F1 timing graphics, F1 green and purple for bests
    TYPE IBM Plex Sans for text + IBM Plex Mono for every figure
    LAYOUT laptop: channel strip header, finding title, ladder full width, table below; phone: stacked rows */
-:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#6fd39c;--sel:#f0a848;--a:#f0a848;--b:#9bb8d3}
+:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#22c55e;--sel:#ff8700;--a:#ff8700;--b:#00d7b0;--even:#4b525c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
 body{min-height:100vh}
 body{font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
 .band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
+.wrap{max-width:min(2400px,100%);margin:0 auto}
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
 h1{font-weight:600;font-size:clamp(28px,3.6vw,40px);line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
 h2{font-weight:500;font-size:clamp(20px,2.2vw,26px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
@@ -109,7 +109,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 .tstats div>span{display:block;color:var(--dim);font-size:13px}
 .tstats b{font:500 clamp(16px,2vw,24px)/1.25 "IBM Plex Mono",ui-monospace,monospace;display:flex;flex-wrap:wrap;gap:0 10px}
 .tstats b span{white-space:nowrap}
-.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);gap:16px;align-items:start}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,30%);gap:16px;align-items:start}
 .charts{display:grid;gap:0;border-top:1px solid var(--line);touch-action:pan-y}
 .chart{display:block;width:100%;border-bottom:1px solid var(--line);cursor:crosshair}
 .chart .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
@@ -119,7 +119,8 @@ table{font-size:13px}th,td{padding:6px 4px}
 .chart .sb{stroke:#3a414b;stroke-dasharray:3 4}
 .chart .cur{stroke:var(--ink);stroke-width:1;opacity:.6}
 .mapbox{position:sticky;top:12px;border:1px solid var(--line);background:var(--panel)}
-#tMap{display:block;width:100%;height:320px}
+#tMap{display:block;width:100%;height:clamp(300px,42vh,720px)}
+.h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}
 #tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
 #tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
 #tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
@@ -127,7 +128,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 #teleRead{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px "IBM Plex Mono",ui-monospace,monospace;color:var(--dim);padding:10px 0;min-height:42px}
 #teleRead i{font-style:normal}
 #teleRead b{color:var(--ink);font-weight:500}
-td.pb{color:#c49bff;font-weight:500}
+td.pb{color:#b45cff;font-weight:600}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
 tr.isb td:first-child{box-shadow:inset 2px 0 var(--b)}
 tr.ideal td{color:var(--dim);font-style:italic}
@@ -137,6 +138,9 @@ tr.inv td{color:var(--dim)}
 .tempty code{font-family:"IBM Plex Mono",monospace;font-size:13px}
 @media(max-width:860px){.tgrid{grid-template-columns:minmax(0,1fr)}.mapbox{position:static}}
 @media(max-width:600px){.tstats div{border-right:0;border-bottom:1px solid var(--line)}}
+@media(min-width:1800px){.wrap{zoom:1.2}}
+@media(min-width:2300px){.wrap{zoom:1.4}}
+@media(min-width:3200px){.wrap{zoom:1.8}}
 @media(prefers-reduced-motion:no-preference){.bar i,.dbar i{transition:width .35s ease,left .35s ease}}
 </style>
 </head>
@@ -176,7 +180,7 @@ tr.inv td{color:var(--dim)}
     <h2 class="find" id="duelFind"></h2>
     <div class="score" id="score"></div>
     <div class="duel" id="duel"></div>
-    <p class="note">Bar to the left (amber): A is faster. To the right (steel blue): B is faster. Only tracks where you have a lap with both bikes.</p>
+    <p class="note">Bar to the left (orange): A is faster. To the right (teal): B is faster. Only tracks where you have a lap with both bikes.</p>
   </section>
 
   <section class="view" id="v-tele" hidden>
@@ -204,12 +208,12 @@ tr.inv td{color:var(--dim)}
         <div>
           <div id="teleRead"></div>
           <div class="charts" id="charts">
-            <svg class="chart" id="cSpeed" style="height:190px"></svg>
-            <svg class="chart" id="cDelta" style="height:110px"></svg>
-            <svg class="chart" id="cThr" style="height:90px"></svg>
-            <svg class="chart" id="cBrk" style="height:90px"></svg>
-            <svg class="chart" id="cGear" style="height:80px"></svg>
-            <svg class="chart" id="cLat" style="height:100px"></svg>
+            <svg id="cSpeed" class="chart h-speed"></svg>
+            <svg id="cDelta" class="chart h-delta"></svg>
+            <svg id="cThr" class="chart h-mid"></svg>
+            <svg id="cBrk" class="chart h-mid"></svg>
+            <svg id="cGear" class="chart h-gear"></svg>
+            <svg id="cLat" class="chart h-mid"></svg>
           </div>
         </div>
         <div class="mapbox">
@@ -556,7 +560,7 @@ function drawMap(){
   for(let i=0;i+seg<n;i+=seg){
     const [ax,ay]=P(i),[bx,by]=P(i+seg);
     const gain=T.delta?T.delta[i+seg]-T.delta[i]:0;
-    const c=!T.delta||Math.abs(gain)<.005?"var(--dim)":gain>0?"var(--a)":"var(--b)";
+    const c=!T.delta||Math.abs(gain)<.005?"var(--even)":gain>0?"var(--a)":"var(--b)";
     out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
   }
   for(let k=0;k<T.sectors;k++){const [sx,sy]=P(Math.round(k*(n-1)/T.sectors));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
