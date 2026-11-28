@@ -45,7 +45,7 @@ How the comparison works:
 - Laps are split at the finish-line markers stored in the file.
 - Both laps are resampled every 2 m of track distance, so laps from different bikes line up on the same corners.
 - Sectors are equal-length slices of the track; the ideal lap adds up the best time in each.
-- Laps more than 12% slower than the best of their session (crashes, pit stops) are marked invalid and left out of the bests.
+- Every lap counts. A sector where the track position leaps ahead faster than the bike can move (the rider left the track and rejoined further on) is shown as *cut* and left out of the bests.
 
 ## Files
 
@@ -61,4 +61,5 @@ How the comparison works:
 
 - `records.ini` only stores the total lap time; sector times come from telemetry files.
 - Lean angle is not part of the telemetry file, so it cannot be shown.
+- The telemetry file does not record track-limit or invalid-lap flags; *cut* sectors are inferred from the position data.
 - Category detection is name based; bikes with unusual folder names fall into *Other* until you reassign them.
