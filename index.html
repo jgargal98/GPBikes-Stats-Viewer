@@ -97,6 +97,46 @@ summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:
 table{font-size:13px}th,td{padding:6px 4px}
 .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--dim);font-family:"IBM Plex Sans",sans-serif}
 }
+
+.tele-top{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}
+.tele-top label{min-width:0}
+.tele-top select{max-width:min(86vw,420px)}
+#teleFiles{color:var(--dim);font:12px/1.5 "IBM Plex Mono",ui-monospace,monospace;margin:10px 0 0;overflow-wrap:anywhere}
+#teleWarn{color:var(--sel);font-size:14px;margin:6px 0 0}
+.tstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));border:1px solid var(--line);margin:16px 0}
+.tstats div{padding:10px 14px;border-right:1px solid var(--line)}
+.tstats div:last-child{border-right:0}
+.tstats div>span{display:block;color:var(--dim);font-size:13px}
+.tstats b{font:500 clamp(16px,2vw,24px)/1.25 "IBM Plex Mono",ui-monospace,monospace;display:flex;flex-wrap:wrap;gap:0 10px}
+.tstats b span{white-space:nowrap}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,320px);gap:16px;align-items:start}
+.charts{display:grid;gap:0;border-top:1px solid var(--line);touch-action:pan-y}
+.chart{display:block;width:100%;border-bottom:1px solid var(--line);cursor:crosshair}
+.chart .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
+.chart .pl{fill:var(--dim);font:12px "IBM Plex Sans",sans-serif}
+.chart .gl{stroke:var(--line);stroke-width:1}
+.chart .zl{stroke:var(--dim);stroke-width:1}
+.chart .sb{stroke:#3a414b;stroke-dasharray:3 4}
+.chart .cur{stroke:var(--ink);stroke-width:1;opacity:.6}
+.mapbox{position:sticky;top:12px;border:1px solid var(--line);background:var(--panel)}
+#tMap{display:block;width:100%;height:320px}
+#tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
+#tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+#tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
+.maplegend{font-size:12px;color:var(--dim);padding:8px 10px;border-top:1px solid var(--line)}
+#teleRead{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px "IBM Plex Mono",ui-monospace,monospace;color:var(--dim);padding:10px 0;min-height:42px}
+#teleRead i{font-style:normal}
+#teleRead b{color:var(--ink);font-weight:500}
+td.pb{color:#b46cff;font-weight:500}
+tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
+tr.isb td:first-child{box-shadow:inset 2px 0 var(--b)}
+tr.ideal td{color:var(--dim);font-style:italic}
+tr.inv td{color:var(--dim)}
+.tempty{border:1px dashed var(--line);padding:22px;margin-top:18px;max-width:760px}
+.tempty ol{margin:8px 0 0;padding-left:20px}
+.tempty code{font-family:"IBM Plex Mono",monospace;font-size:13px}
+@media(max-width:860px){.tgrid{grid-template-columns:minmax(0,1fr)}.mapbox{position:static}}
+@media(max-width:600px){.tstats div{border-right:0;border-bottom:1px solid var(--line)}}
 @media(prefers-reduced-motion:no-preference){.bar i,.dbar i{transition:width .35s ease,left .35s ease}}
 </style>
 </head>
@@ -111,6 +151,7 @@ table{font-size:13px}th,td{padding:6px 4px}
       <div class="tabs" role="group" aria-label="View">
         <button id="tab-track" aria-pressed="true">Track</button>
         <button id="tab-duel" aria-pressed="false">Compare bikes</button>
+        <button id="tab-tele" aria-pressed="false">Telemetry</button>
       </div>
       <button class="file" id="loadbtn">Load records.ini<input type="file" id="file" accept=".ini,.txt" aria-label="Load records.ini"></button>
     </div>
@@ -136,6 +177,50 @@ table{font-size:13px}th,td{padding:6px 4px}
     <div class="score" id="score"></div>
     <div class="duel" id="duel"></div>
     <p class="note">Bar to the left (red): A is faster. To the right (blue): B is faster. Only tracks where you have a lap with both bikes.</p>
+  </section>
+
+  <section class="view" id="v-tele" hidden>
+    <div class="tele-top">
+      <label for="lapA"><span class="la">Lap A</span><select id="lapA"></select></label>
+      <button id="swapAB" aria-label="Swap laps A and B">Swap</button>
+      <label for="lapB"><span class="lb">Lap B</span><select id="lapB"></select></label>
+      <label for="nSec">Sectors<select id="nSec"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></label>
+      <button class="file">Add telemetry CSV<input type="file" id="teleFile" accept=".csv" multiple aria-label="Add telemetry CSV files"></button>
+    </div>
+    <p id="teleFiles"></p><p id="teleWarn"></p>
+    <div class="tempty" id="teleEmpty">
+      <h2>No telemetry loaded</h2>
+      <p>GP Bikes records every session with its built-in telemetry plugin.</p>
+      <ol>
+        <li>Ride a few laps.</li>
+        <li>Open <code>Documents\PiBoSo\GP Bikes</code> and add <code>logdata.csv</code> (or the dated <code>.csv</code> files) with <b>Add telemetry CSV</b>, or drop them here.</li>
+        <li>With <code>Open records.bat</code> the latest sessions load automatically.</li>
+      </ol>
+    </div>
+    <div id="teleBody" hidden>
+      <h2 class="find" id="teleFind"></h2>
+      <div class="tstats" id="teleStats"></div>
+      <div class="tgrid">
+        <div>
+          <div id="teleRead"></div>
+          <div class="charts" id="charts">
+            <svg class="chart" id="cSpeed" style="height:190px"></svg>
+            <svg class="chart" id="cDelta" style="height:110px"></svg>
+            <svg class="chart" id="cThr" style="height:90px"></svg>
+            <svg class="chart" id="cBrk" style="height:90px"></svg>
+            <svg class="chart" id="cGear" style="height:80px"></svg>
+            <svg class="chart" id="cLat" style="height:100px"></svg>
+          </div>
+        </div>
+        <div class="mapbox">
+          <svg id="tMap" aria-label="Track map coloured by which lap is faster"></svg>
+          <div class="maplegend"><span class="la">■</span> A gains time · <span class="lb">■</span> B gains time · grey: even</div>
+        </div>
+      </div>
+      <h2 style="margin-top:28px">Sectors</h2>
+      <p class="note">Every lap on this track, split into equal-length sectors. Purple marks the best time in each column and the last row adds them up. Laps more than 12% slower than the best of their session (crashes, pit stops) are marked invalid and left out.</p>
+      <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
+    </div>
   </section>
 
   <details id="catbox">
@@ -249,7 +334,7 @@ function renderCats(){
   $("cats").innerHTML=bikes().map(b=>`<label>${esc(pretty(b))}<select data-bike="${esc(b)}">${CATS.map(c=>`<option${c===catOf(b)?" selected":""}>${esc(c)}</option>`).join("")}</select></label>`).join("");
 }
 function render(){
-  if(!rows.length){
+  if(!rows.length&&st.view!=="tele"){
     $("src").textContent="No records loaded yet";
     $("v-track").hidden=false;$("v-duel").hidden=true;
     $("trackFind").textContent="Run \"Open records.bat\" or load your records.ini to see your laps";
@@ -258,14 +343,15 @@ function render(){
   }
   defaults();
   fillSelect($("track"),tracks(),st.track);
-  $("v-track").hidden=st.view!=="track";$("v-duel").hidden=st.view!=="duel";
-  $("tab-track").setAttribute("aria-pressed",st.view==="track");$("tab-duel").setAttribute("aria-pressed",st.view==="duel");
-  st.view==="track"?renderTrack():renderDuel();
+  $("v-track").hidden=st.view!=="track";$("v-duel").hidden=st.view!=="duel";$("v-tele").hidden=st.view!=="tele";
+  $("tab-track").setAttribute("aria-pressed",st.view==="track");$("tab-duel").setAttribute("aria-pressed",st.view==="duel");$("tab-tele").setAttribute("aria-pressed",st.view==="tele");
+  if(st.view==="tele"){window.GPBTele&&window.GPBTele.render()}else if(rows.length){st.view==="track"?renderTrack():renderDuel()}
   $("src").textContent=`${rows.length} laps on ${tracks().length} tracks with ${bikes().length} bikes`+(LIVE&&window.GPB_STAMP?` · read from records.ini on ${window.GPB_STAMP}`:"");
 }
 
 $("tab-track").onclick=()=>{st.view="track";render()};
 $("tab-duel").onclick=()=>{st.view="duel";render()};
+$("tab-tele").onclick=()=>{st.view="tele";render()};
 $("track").onchange=e=>{st.track=e.target.value;st.cat="All";render()};
 $("bikeA").onchange=e=>{st.a=e.target.value;render()};
 $("bikeB").onchange=e=>{st.b=e.target.value;render()};
@@ -283,6 +369,243 @@ $("file").onchange=async e=>{
   rows=parsed;store.set("gpbr_rows",rows);render();if($("catbox").open)renderCats();
 };
 render();
+}
+</script>
+<script src="telemetry_data.js"></script>
+<script>
+{
+// Telemetry view: reads PiBoSo CSV files written by the game's telemetry plugin
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => {const m=Math.floor(s/60),r=s-m*60;return m+":"+r.toFixed(3).padStart(6,"0")};
+const sgn = d => (d>=0?"+":"−")+Math.abs(d).toFixed(3);
+const STEP = 2; // metres between resampled points
+const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY"};
+const T = {sessions:[],a:null,b:null,sectors:4,cursor:null,tab:null};
+
+// --- Parsing -------------------------------------------------------------
+function splitCsvLine(l){
+  const out=[];let cur="",q=false;
+  for(let i=0;i<l.length;i++){const c=l[i];
+    if(q){if(c==='"'){if(l[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;else if(c===','){out.push(cur);cur=""}else cur+=c}
+  out.push(cur);return out;
+}
+function parseSession(name,text){
+  const lines=text.split(/\r?\n/);
+  const meta={};let i=0;
+  // Header block of "Key","Value" pairs ends at the first empty line
+  for(;i<lines.length&&lines[i].trim();i++){const p=splitCsvLine(lines[i]);if(p.length>1)meta[p[0]]=p.slice(1).join(",")}
+  while(i<lines.length&&!lines[i].trim())i++;
+  const cols=splitCsvLine(lines[i]||"");i+=1;
+  while(i<lines.length&&!/^"?-?\d/.test(lines[i]))i++; // skip units and blank lines
+  if(meta.Format!=="PiBoSo CSV File"||cols.indexOf("Distance")<0)return null;
+  const n=cols.length,data=cols.map(()=>[]);
+  for(;i<lines.length;i++){
+    const l=lines[i];if(!l)continue;
+    const p=l.replace(/"/g,"").split(",");if(p.length!==n)continue;
+    for(let k=0;k<n;k++)data[k].push(+p[k]);
+  }
+  const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(data[k]));
+  const beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0);
+  const s={name,venue:meta.Venue||"?",vehicle:meta.Vehicle||"?",date:meta.Date||"",time:meta.Time||"",rate:+meta["Sample Rate"]||0,col,laps:[]};
+  const t=col.Time;
+  const idx=bt=>{let lo=0,hi=t.length-1;while(lo<hi){const m=(lo+hi)>>1;t[m]<bt?lo=m+1:hi=m}return lo};
+  for(let k=0;k+1<beacons.length;k++){
+    const t0=beacons[k],t1=beacons[k+1];
+    s.laps.push({s,n:k+1,t0,t1,time:t1-t0,i0:idx(t0),i1:idx(t1)});
+  }
+  s.laps.forEach(l=>l.id=name+"#"+l.n);
+  const best=Math.min(...s.laps.map(l=>l.time));
+  s.laps.forEach(l=>l.valid=l.time<=best*1.12);
+  return s;
+}
+
+// --- Per-lap resampling on track distance --------------------------------
+function trackLength(){
+  const L=[];T.sessions.forEach(s=>s.laps.forEach(l=>{const d=s.col.Distance;let m=0;for(let i=l.i0;i<l.i1;i++)m=Math.max(m,d[i]);L.push(m)}));
+  L.sort((a,b)=>a-b);return L.length?L[L.length>>1]:0;
+}
+function resample(lap,len){
+  if(lap.rs&&lap.rs.len===len)return lap.rs;
+  const c=lap.s.col,n=Math.floor(len/STEP)+1;
+  // Distance resets at the line; keep only the monotonic run so laps align on track position
+  const ds=[],is=[];let last=-1;
+  for(let i=lap.i0;i<=lap.i1&&i<c.Time.length;i++){
+    let d=c.Distance[i];
+    if(i>lap.i0+2&&d<last-500)d=len; // wrapped past the line at the end
+    if(d>=last){ds.push(d);is.push(i);last=d}
+  }
+  const out={len,t:new Float64Array(n)};
+  const keys=Object.keys(CH).filter(k=>c[CH[k]]);
+  keys.forEach(k=>out[k]=new Float64Array(n));
+  let j=0;
+  for(let g=0;g<n;g++){
+    const d=g*STEP;
+    while(j<ds.length-2&&ds[j+1]<d)j++;
+    const d0=ds[j],d1=ds[j+1]??d0,f=d1>d0?Math.min(1,Math.max(0,(d-d0)/(d1-d0))):0,i0=is[j],i1=is[j+1]??i0;
+    out.t[g]=c.Time[i0]+(c.Time[i1]-c.Time[i0])*f-lap.t0;
+    keys.forEach(k=>{const a=c[CH[k]];out[k][g]=k==="gear"?(f<.5?a[i0]:a[i1]):a[i0]+(a[i1]-a[i0])*f});
+  }
+  lap.rs=out;return out;
+}
+function sectorTimes(lap,len,nS){
+  const r=resample(lap,len),n=r.t.length,out=[];let prev=0;
+  for(let k=1;k<=nS;k++){
+    const tk=k===nS?lap.time:r.t[Math.min(n-1,Math.round(k*(n-1)/nS))];
+    out.push(tk-prev);prev=tk;
+  }
+  return out;
+}
+
+// --- Rendering -----------------------------------------------------------
+const allLaps=()=>T.sessions.flatMap(s=>s.laps);
+const lapById=id=>allLaps().find(l=>l.id===id);
+const lapLabel=l=>`${l.s.vehicle} · ${l.s.date} ${l.s.time} · L${l.n} · ${fmt(l.time)}`;
+function pickDefaults(){
+  const laps=allLaps().filter(l=>l.valid).sort((x,y)=>x.time-y.time);
+  if(!lapById(T.a))T.a=laps[0]?laps[0].id:null;
+  const A=lapById(T.a);
+  if(!lapById(T.b)||T.b===T.a){
+    const same=laps.filter(l=>l.id!==T.a&&A&&l.s.venue===A.s.venue);
+    T.b=(same.find(l=>l.s.vehicle!==A.s.vehicle)||same[0]||{}).id||null;
+  }
+}
+function fillSel(sel,val){
+  sel.innerHTML=T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.valid?"":" (invalid)"}</option>`).join("")}</optgroup>`).join("");
+}
+function render(){
+  const has=T.sessions.some(s=>s.laps.length);
+  $("teleEmpty").hidden=has;$("teleBody").hidden=!has;
+  $("teleFiles").textContent=T.sessions.length?T.sessions.map(s=>`${s.venue} · ${s.vehicle} · ${s.date} ${s.time} (${s.laps.length} laps, ${s.rate} Hz)`).join("  |  "):"";
+  if(!has)return;
+  pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b);
+  const A=lapById(T.a),B=lapById(T.b),len=trackLength();
+  T.len=len;
+  if(B&&A.s.venue!==B.s.venue)$("teleWarn").textContent="These laps are on different tracks: the comparison will not make sense.";
+  else $("teleWarn").textContent="";
+  const ra=resample(A,len),rb=B?resample(B,len):null;
+  T.ra=ra;T.rb=rb;
+  T.delta=rb?Float64Array.from(ra.t,(t,i)=>rb.t[i]-t):null;
+  const d=B?B.time-A.time:0;
+  $("teleFind").innerHTML=B?`<span class="${d>0?"la":"lb"}">${esc(d>0?A.s.vehicle+" L"+A.n:B.s.vehicle+" L"+B.n)}</span> is ${Math.abs(d).toFixed(3)} s faster over the lap`:`${esc(A.s.vehicle)} L${A.n}: ${fmt(A.time)}`;
+  renderStats(A,B,ra,rb);renderSectors(A,len);drawAll();
+}
+function renderStats(A,B,ra,rb){
+  const st=r=>{let vmax=0,vmin=1e9;for(let i=0;i<r.speed.length;i++){vmax=Math.max(vmax,r.speed[i]);vmin=Math.min(vmin,r.speed[i])}
+    let full=0;for(let i=0;i<r.thr.length;i++)if(r.thr[i]>=98)full++;return{vmax,vmin,full:full/r.thr.length*100}};
+  const a=st(ra),b=rb?st(rb):null;
+  const cell=(lab,va,vb,f)=>`<div><span>${lab}</span><b><span class="la">${f(va)}</span>${b?` <span class="lb">${f(vb)}</span>`:""}</b></div>`;
+  $("teleStats").innerHTML=cell("Lap time",A.time,B&&B.time,fmt)+cell("Top speed (km/h)",a.vmax,b&&b.vmax,v=>v.toFixed(0))+cell("Slowest point (km/h)",a.vmin,b&&b.vmin,v=>v.toFixed(0))+cell("Full throttle",a.full,b&&b.full,v=>v.toFixed(0)+"%");
+}
+function renderSectors(A,len){
+  const nS=T.sectors,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
+  const rows=laps.map(l=>({l,s:sectorTimes(l,len,nS)}));
+  const ok=rows.filter(r=>r.l.valid);
+  const best=[...Array(nS)].map((_,k)=>Math.min(...ok.map(r=>r.s[k])));
+  const bestLap=Math.min(...ok.map(r=>r.l.time));
+  const ideal=best.reduce((x,y)=>x+y,0);
+  $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th>Use</th></tr>`;
+  $("secBody").innerHTML=rows.sort((x,y)=>(y.l.valid-x.l.valid)||x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}${l.valid?"":" inv"}">
+    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}${l.valid?"":" · invalid"}</span></td><td>${esc(l.s.vehicle)}</td>
+    ${s.map((v,k)=>`<td class="n${l.valid&&v===best[k]?" pb":""}">${v.toFixed(3)}</td>`).join("")}
+    <td class="n${l.valid&&l.time===bestLap?" pb":""}">${fmt(l.time)}</td>
+    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
+    +`<tr class="ideal"><td colspan="2">Ideal lap (best sectors)</td>${best.map(v=>`<td class="n">${v.toFixed(3)}</td>`).join("")}<td class="n">${fmt(ideal)}</td><td></td></tr>`;
+}
+
+// --- Charts --------------------------------------------------------------
+const PANELS=[
+  {id:"cSpeed",label:"Speed km/h",keys:["speed"],h:190},
+  {id:"cDelta",label:"Delta s (B − A)",delta:true,h:110},
+  {id:"cThr",label:"Throttle %",keys:["thr"],h:90,min:0,max:100},
+  {id:"cBrk",label:"Front brake bar",keys:["fb"],h:90,min:0},
+  {id:"cGear",label:"Gear",keys:["gear"],h:80,min:0,step:true},
+  {id:"cLat",label:"Lateral G",keys:["lat"],h:90}
+];
+const ML=46,MR=10;
+function drawPanel(p){
+  const svg=$(p.id);if(!svg||!T.ra)return;
+  const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,n=ra.t.length;
+  const series=p.delta?(T.delta?[{v:T.delta,c:"var(--ink)"}]:[]):[...(rb?[{v:rb[p.keys[0]],c:"var(--b)"}]:[]),{v:ra[p.keys[0]],c:"var(--a)"}];
+  if(!series.length||!series[0].v){svg.innerHTML="";return}
+  let lo=p.min??Infinity,hi=p.max??-Infinity;
+  series.forEach(s=>{for(let i=0;i<n;i++){if(p.min==null)lo=Math.min(lo,s.v[i]);if(p.max==null)hi=Math.max(hi,s.v[i])}});
+  if(p.delta){const m=Math.max(Math.abs(lo),Math.abs(hi),.05);lo=-m;hi=m}
+  if(hi-lo<1e-6)hi=lo+1;
+  const pad=(hi-lo)*.06;if(p.min==null&&!p.delta)lo-=pad;if(p.max==null&&!p.delta)hi+=pad;
+  const X=i=>ML+i/(n-1)*(W-ML-MR),Y=v=>6+(1-(v-lo)/(hi-lo))*(H-24);
+  const stride=Math.max(1,Math.floor(n/(W*1.5)));
+  const path=v=>{let d="";for(let i=0;i<n;i+=stride){const x=X(i).toFixed(1),y=Y(v[i]).toFixed(1);d+=(i?(p.step?`H${x}V${y}`:`L${x},${y}`):`M${x},${y}`)}return d};
+  // Sector boundaries and grid
+  let g="";for(let k=1;k<T.sectors;k++){const x=X(k*(n-1)/T.sectors).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="sb"/>`}
+  const ticks=[lo,(lo+hi)/2,hi].map(v=>`<text x="${ML-6}" y="${Y(v)+4}" class="ax" text-anchor="end">${Math.abs(v)<10&&v%1?v.toFixed(p.delta?2:1):Math.round(v)}</text><line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/>`).join("");
+  const zero=p.delta?`<line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>`:"";
+  let xl="";if(p.id==="cLat"){const km=T.len/1000;for(let k=0;k<=Math.floor(km);k+=W<520?2:1)xl+=`<text x="${X(k*1000/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${k} km</text>`}
+  svg.innerHTML=g+ticks+zero+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="1.4"/>`).join("")
+    +`<text x="${ML+6}" y="16" class="pl">${p.label}</text>`+xl+`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
+}
+function drawMap(){
+  const svg=$("tMap");if(!svg||!T.ra)return;
+  const W=svg.clientWidth,H=svg.clientHeight,r=T.ra,n=r.x.length;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);y0=Math.min(y0,r.y[i]);y1=Math.max(y1,r.y[i])}
+  const s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
+  const P=i=>[ox+(r.x[i]-x0)*s,H-(oy+(r.y[i]-y0)*s)];T.mapP=P;
+  // Colour each 50 m stretch by who gained time there
+  const seg=Math.max(1,Math.round(50/STEP));let out="";
+  for(let i=0;i+seg<n;i+=seg){
+    const [ax,ay]=P(i),[bx,by]=P(i+seg);
+    const gain=T.delta?T.delta[i+seg]-T.delta[i]:0;
+    const c=!T.delta||Math.abs(gain)<.005?"var(--dim)":gain>0?"var(--a)":"var(--b)";
+    out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`;
+  }
+  for(let k=0;k<T.sectors;k++){const [sx,sy]=P(Math.round(k*(n-1)/T.sectors));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
+  svg.innerHTML=out+`<circle id="mapCur" r="6" cx="-20" cy="-20" class="mcur"/>`;
+}
+function drawAll(){PANELS.forEach(drawPanel);drawMap();setCursor(T.cursor)}
+function setCursor(i){
+  T.cursor=i;const n=T.ra?T.ra.t.length:0;
+  if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read both laps at that spot.";return}
+  PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const x=ML+i/(n-1)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
+  const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
+  const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
+  $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
+    +`<span>Speed <i class="la">${v(a,"speed",x=>x.toFixed(0))}</i> <i class="lb">${v(b,"speed",x=>x.toFixed(0))}</i></span>`
+    +`<span>Gear <i class="la">${v(a,"gear",x=>x)}</i> <i class="lb">${v(b,"gear",x=>x)}</i></span>`
+    +`<span>Throttle <i class="la">${v(a,"thr",x=>x.toFixed(0))}</i> <i class="lb">${v(b,"thr",x=>x.toFixed(0))}</i></span>`
+    +`<span>Brake <i class="la">${v(a,"fb",x=>x.toFixed(1))}</i> <i class="lb">${v(b,"fb",x=>x.toFixed(1))}</i></span>`
+    +(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
+}
+
+// --- Events --------------------------------------------------------------
+async function addFiles(files){
+  for(const f of files){
+    const s=parseSession(f.name,await f.text());
+    if(!s){$("teleWarn").textContent=`${f.name} is not a GP Bikes telemetry file`;continue}
+    T.sessions=T.sessions.filter(x=>x.name!==s.name);T.sessions.push(s);
+  }
+  render();
+}
+$("teleFile").onchange=e=>addFiles([...e.target.files]);
+$("v-tele").addEventListener("dragover",e=>e.preventDefault());
+$("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
+$("lapA").onchange=e=>{T.a=e.target.value;render()};
+$("lapB").onchange=e=>{T.b=e.target.value;render()};
+$("swapAB").onclick=()=>{[T.a,T.b]=[T.b,T.a];render()};
+$("nSec").onchange=e=>{T.sectors=+e.target.value;render()};
+$("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
+$("charts").addEventListener("pointermove",e=>{
+  const svg=e.target.closest("svg");if(!svg||!T.ra)return;
+  const r=svg.getBoundingClientRect(),n=T.ra.t.length;
+  const f=(e.clientX-r.left-ML)/(r.width-ML-MR);if(f<0||f>1)return;
+  setCursor(Math.round(f*(n-1)));
+});
+const ro=new ResizeObserver(()=>{if(!$("v-tele").hidden)drawAll()});
+ro.observe($("charts"));
+
+// Sessions handed over by the launcher script
+if(Array.isArray(window.GPB_TELEMETRY))window.GPB_TELEMETRY.forEach(f=>{const s=parseSession(f.name,f.text);if(s)T.sessions.push(s)});
+window.GPBTele={render};
 }
 </script>
 </body>
