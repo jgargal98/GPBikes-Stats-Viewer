@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GP Bikes Records</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a data-analysis sheet for comparing laps, sober and exact
+   IDEA a telemetry analysis screen (MoTeC-style): graph paper, hairline rules, monospaced readouts, overlay colours for two laps
+   PICTURE per-track ladder of best laps as thin traces on a time scale; delta channel for two bikes in compare view
+   COLOUR graphite ground with faint grid, light ink, channel colours red (A) and cyan (B), green for the fastest
+   TYPE IBM Plex Sans for text + IBM Plex Mono for every figure
+   LAYOUT laptop: channel strip header, finding title, ladder full width, table below; phone: stacked rows */
+:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#3ddc84;--sel:#ff5c5c;--a:#ff5c5c;--b:#38c8f0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
+body{min-height:100vh}
+body{font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:14px}
+h1{font-weight:600;font-size:clamp(28px,3.6vw,40px);line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h2{font-weight:500;font-size:clamp(20px,2.2vw,26px);line-height:1.2;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--dim);margin:4px 0 0;font:13px/1.4 "IBM Plex Mono",ui-monospace,monospace}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--dim);gap:4px}
+select,button,input[type=search]{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:2px;min-height:44px;padding:0 12px}
+select{max-width:min(78vw,340px)}
+button{cursor:pointer;font-weight:500}
+button:hover,select:hover{border-color:#4b5560}
+:focus-visible{outline:1px solid var(--b);outline-offset:2px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.tabs button{border:0;border-radius:0;background:transparent}
+.tabs button[aria-pressed=true]{background:#232a32;box-shadow:inset 0 -2px var(--b)}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.view[hidden]{display:none}
+.find{margin:22px 0 14px}
+.find b{color:var(--best);font-weight:500}
+.ladder{display:grid;gap:0;margin:0 0 8px;border-top:1px solid var(--line)}
+.rung{display:grid;grid-template-columns:minmax(9em,13em) minmax(0,1fr) 7em 6em;gap:12px;align-items:center;padding:10px 4px;cursor:pointer;border-bottom:1px solid var(--line)}
+.rung:hover{background:rgba(255,255,255,.03)}
+.rung .cat{font-weight:500;line-height:1.15}
+.rung .bk{display:block;color:var(--dim);font-size:13px}
+.bar{height:10px;position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
+.bar i{position:absolute;left:0;top:4px;height:2px;background:var(--ink)}
+.bar i:after{content:"";position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:inherit}
+.rung.first .bar i{background:var(--best)}
+.t{font:500 15px "IBM Plex Mono",ui-monospace,monospace;text-align:right;white-space:nowrap}
+.g{font:14px "IBM Plex Mono",ui-monospace,monospace;color:var(--dim);text-align:right;white-space:nowrap}
+.first .t{color:var(--best)}
+.note{color:var(--dim);font-size:13px;margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:26px 0 10px}
+.chips button{min-height:36px;padding:0 12px;font-size:14px}
+.chips button[aria-pressed=true]{border-color:var(--b);color:var(--b)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;color:var(--dim);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:8px 10px}
+td{padding:8px 10px;border-bottom:1px solid var(--line)}
+th.n,td.n{text-align:right;white-space:nowrap}
+td.n,td:first-child{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:14px}
+tr.pick td:first-child{box-shadow:inset 2px 0 var(--sel)}
+td .tag{font-size:13px;color:var(--dim)}
+.pickbtn{min-height:34px;padding:0 10px;font-size:13px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:18px}
+.pair label{font-size:13px}
+.pair select{max-width:none;width:100%}
+.la{color:var(--a)}.lb{color:var(--b)}
+.pair .la,.pair .lb{font-family:"IBM Plex Mono",ui-monospace,monospace}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;margin:18px 0;border:1px solid var(--line)}
+.score div{padding:12px 14px;border-right:1px solid var(--line)}
+.score div:last-child{border-right:0}
+.score b{display:block;font:500 clamp(22px,2.6vw,30px)/1.15 "IBM Plex Mono",ui-monospace,monospace;white-space:nowrap}
+.score div>span{color:var(--dim);font-size:13px}
+.duel{display:grid;gap:0;border-top:1px solid var(--line)}
+.drow{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) 6em;gap:12px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}
+.dtrack{font-weight:500;line-height:1.2}
+.dtrack small{display:block;color:var(--dim);font:13px "IBM Plex Mono",ui-monospace,monospace}
+.dbar{position:relative;height:12px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--line) calc(10% - 1px) 10%)}
+.dbar:before{content:"";position:absolute;left:50%;top:-5px;bottom:-5px;width:1px;background:var(--dim)}
+.dbar i{position:absolute;top:3px;height:6px}
+.empty{color:var(--dim);border:1px dashed var(--line);padding:18px}
+details{margin-top:30px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px 16px;margin-top:10px}
+.cats label{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);font-size:14px}
+.cats select{min-height:36px;font-size:14px;max-width:12em}
+@media(max-width:600px){
+.rung{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c t" "b g"}
+.rung .cat{grid-area:c}.rung .t{grid-area:t}.rung .bar{grid-area:b}.rung .g{grid-area:g}
+.drow{grid-template-columns:minmax(0,1fr) 5.5em;grid-template-areas:"tr g" "br br"}
+.drow .dtrack{grid-area:tr}.drow .g{grid-area:g}.drow .dbar{grid-area:br}
+.pair{grid-template-columns:minmax(0,1fr)}
+.score div{border-right:0;border-bottom:1px solid var(--line)}
+table{font-size:13px}th,td{padding:6px 4px}
+.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--dim);font-family:"IBM Plex Sans",sans-serif}
+}
+@media(prefers-reduced-motion:no-preference){.bar i,.dbar i{transition:width .35s ease,left .35s ease}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>GP Bikes Records</h1>
+      <p class="sub" id="src">Your best laps by track and bike</p>
+    </div>
+    <div class="ctrls">
+      <div class="tabs" role="group" aria-label="View">
+        <button id="tab-track" aria-pressed="true">Track</button>
+        <button id="tab-duel" aria-pressed="false">Compare bikes</button>
+      </div>
+      <button class="file" id="loadbtn">Load records.ini<input type="file" id="file" accept=".ini,.txt" aria-label="Load records.ini"></button>
+    </div>
+  </div>
+
+  <section class="view" id="v-track">
+    <div class="ctrls" style="margin-top:18px">
+      <label for="track">Track<select id="track"></select></label>
+    </div>
+    <h2 class="find" id="trackFind"></h2>
+    <div class="ladder" id="ladder"></div>
+    <p class="note">Best lap in each category. Click a row to send that bike to the comparison.</p>
+    <div class="chips" id="chips" role="group" aria-label="Filter by category"></div>
+    <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>Pos.</th><th>Bike</th><th>Category</th><th class="n">Time</th><th class="n">Gap</th><th class="n">Date</th><th>Compare</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="view" id="v-duel" hidden>
+    <div class="pair">
+      <label for="bikeA"><span class="la">Bike A</span><select id="bikeA"></select></label>
+      <label for="bikeB"><span class="lb">Bike B</span><select id="bikeB"></select></label>
+    </div>
+    <h2 class="find" id="duelFind"></h2>
+    <div class="score" id="score"></div>
+    <div class="duel" id="duel"></div>
+    <p class="note">Bar to the left (red): A is faster. To the right (blue): B is faster. Only tracks where you have a lap with both bikes.</p>
+  </section>
+
+  <details id="catbox">
+    <summary>Bike categories</summary>
+    <p class="note">Assigned from each bike's name. If one is wrong, change it here; it is remembered in this browser.</p>
+    <div class="cats" id="cats"></div>
+  </details>
+</div></div>
+
+<script src="records_data.js"></script>
+<script>
+{
+const SAMPLE = [];
+const CATS = ["MotoGP","Classic MotoGP","Moto2","WorldSBK","Stock superbike","Supersport and middleweight","Minibikes","Other"];
+// Name-based rules; first match wins
+const RULES = [
+  [/^(MGP_\d|MotoGP_20|GP1000_)/i,"MotoGP"],
+  [/^(MGPH_|MGP09_)/i,"Classic MotoGP"],
+  [/^(M2_|m2_|schwaben_m2)/i,"Moto2"],
+  [/^(SBK\d|SBK_)/i,"WorldSBK"],
+  [/(600|R6Cup|RS660|yzf_r7)/i,"Supersport and middleweight"],
+  [/(Ohvale|GP80)/i,"Minibikes"],
+  [/^(OEMSBK_|Aprilia_RSV4|Ducati_Panigale|Ducati_999|Ducati_Desmosedici|Honda_CBR_1000|Suzuki_GSXR_1000|Yamaha_YZF-R1|R1Cup)/i,"Stock superbike"]
+];
+const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// Fresh data from the launcher wins over anything remembered in the browser
+const LIVE = Array.isArray(window.GPB_RECORDS) && window.GPB_RECORDS.length ? window.GPB_RECORDS : null;
+let rows = LIVE || store.get("gpbr_rows") || SAMPLE;
+let overrides = store.get("gpbr_cats") || {};
+const st = {track:null,cat:"All",a:null,b:null,view:"track"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pretty = id => id.replace(/_/g," ");
+const catOf = id => overrides[id] || (RULES.find(([r])=>r.test(id))||[0,"Other"])[1];
+const fmt = s => {const m=Math.floor(s/60),r=s-m*60;return m+":"+r.toFixed(3).padStart(6,"0")};
+const gap = d => (d>=0?"+":"−")+Math.abs(d).toFixed(3);
+const day = ts => new Date(ts*1000).toISOString().slice(0,10);
+const tracks = () => [...new Set(rows.map(r=>r[0]))].sort((x,y)=>x.localeCompare(y,"en",{sensitivity:"base"}));
+const bikes = () => [...new Set(rows.map(r=>r[1]))].sort((x,y)=>x.localeCompare(y,"en",{sensitivity:"base"}));
+const lapsOn = t => rows.filter(r=>r[0]===t).sort((x,y)=>x[2]-y[2]);
+
+function parseIni(text){
+  const out=[];let sec=null;
+  for(const raw of text.split(/\r?\n/)){
+    const l=raw.trim();if(!l||l[0]===";")continue;
+    const h=l.match(/^\[(.+)\]$/);if(h){sec=h[1];continue}
+    const m=l.match(/^([^=]+)=\s*([\d.]+)\s+(\d+)/);
+    if(sec&&m)out.push([sec,m[1].trim(),+(+m[2]).toFixed(3),+m[3]]);
+  }
+  return out;
+}
+function defaults(){
+  const counts={};rows.forEach(r=>counts[r[0]]=(counts[r[0]]||0)+1);
+  // Track with the most categories represented makes the best opening view
+  const score=t=>new Set(lapsOn(t).map(r=>catOf(r[1]))).size*100+counts[t];
+  if(!st.track||!counts[st.track])st.track=tracks().sort((x,y)=>score(y)-score(x))[0];
+  const lt=lapsOn(st.track);
+  if(!st.a||!bikes().includes(st.a))st.a=lt[0]?lt[0][1]:bikes()[0];
+  if(!st.b||!bikes().includes(st.b)||st.b===st.a)st.b=(lt.find(r=>catOf(r[1])!==catOf(st.a))||lt[1]||[0,bikes().find(b=>b!==st.a)])[1];
+}
+function fillSelect(sel,items,val,label){sel.innerHTML=items.map(v=>`<option value="${esc(v)}"${v===val?" selected":""}>${esc(label?label(v):v)}</option>`).join("")}
+
+function renderTrack(){
+  const lt=lapsOn(st.track);
+  if(!lt.length){$("trackFind").textContent="No laps on this track";$("ladder").innerHTML="";return}
+  const best=lt[0];
+  $("trackFind").innerHTML=`${esc(st.track)}: fastest is the <b>${esc(pretty(best[1]))}</b>, ${fmt(best[2])}`;
+  const perCat=CATS.map(c=>lt.find(r=>catOf(r[1])===c)).filter(Boolean).sort((x,y)=>x[2]-y[2]);
+  const lo=best[2],hi=Math.max(...perCat.map(r=>r[2]));
+  const floor=lo-(hi-lo||lo*.05)*1.5;
+  $("ladder").innerHTML=perCat.map((r,i)=>`<div class="rung${i===0?" first":""}" data-bike="${esc(r[1])}" role="button" tabindex="0">
+    <div class="cat">${esc(catOf(r[1]))}<span class="bk">${esc(pretty(r[1]))}</span></div>
+    <div class="bar"><i style="width:${((r[2]-floor)/(hi-floor)*100).toFixed(1)}%"></i></div>
+    <div class="t">${fmt(r[2])}</div><div class="g">${i?gap(r[2]-lo):"best"}</div></div>`).join("");
+  const present=["All",...CATS.filter(c=>lt.some(r=>catOf(r[1])===c))];
+  if(!present.includes(st.cat))st.cat="All";
+  $("chips").innerHTML=present.map(c=>`<button aria-pressed="${c===st.cat}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  const shown=lt.filter(r=>st.cat==="All"||catOf(r[1])===st.cat);
+  const ref=shown[0]?shown[0][2]:lo;
+  $("tbl").tBodies[0].innerHTML=shown.map((r,i)=>`<tr class="${r[1]===st.a||r[1]===st.b?"pick":""}">
+    <td>${i+1}</td><td><b>${esc(pretty(r[1]))}</b></td><td><span class="tag">${esc(catOf(r[1]))}</span></td>
+    <td class="n">${fmt(r[2])}</td><td class="n">${i?gap(r[2]-ref):"—"}</td><td class="n">${day(r[3])}</td>
+    <td><button class="pickbtn" data-a="${esc(r[1])}">As A</button> <button class="pickbtn" data-b="${esc(r[1])}">As B</button></td></tr>`).join("");
+}
+
+function renderDuel(){
+  const all=bikes();
+  fillSelect($("bikeA"),all,st.a,pretty);fillSelect($("bikeB"),all,st.b,pretty);
+  const A=new Map(rows.filter(r=>r[1]===st.a).map(r=>[r[0],r[2]]));
+  const B=new Map(rows.filter(r=>r[1]===st.b).map(r=>[r[0],r[2]]));
+  const common=[...A.keys()].filter(t=>B.has(t)).map(t=>({t,a:A.get(t),b:B.get(t),d:A.get(t)-B.get(t)})).sort((x,y)=>x.d-y.d);
+  if(st.a===st.b){$("duelFind").textContent="Pick two different bikes";$("score").innerHTML="";$("duel").innerHTML="";return}
+  if(!common.length){
+    $("duelFind").textContent="No tracks in common";$("score").innerHTML="";
+    $("duel").innerHTML=`<div class="empty">You have laps with the ${esc(pretty(st.a))} on ${A.size} track(s) and with the ${esc(pretty(st.b))} on ${B.size}, but none with both. Ride the other bike on one of those tracks and reload records.ini.</div>`;return}
+  const winsA=common.filter(c=>c.d<0).length,avg=common.reduce((s,c)=>s+c.d,0)/common.length;
+  const pct=common.reduce((s,c)=>s+c.d/c.b,0)/common.length*100;
+  const faster=avg<0?st.a:st.b;
+  $("duelFind").innerHTML=`<span class="${avg<0?"la":"lb"}">${esc(pretty(faster))}</span> is faster by ${Math.abs(avg).toFixed(3)} s per lap on average`;
+  $("score").innerHTML=`<div><b>${common.length}</b><span>tracks in common</span></div>
+    <div><b><span class="la">${winsA}</span> – <span class="lb">${common.length-winsA}</span></b><span>tracks won A – B</span></div>
+    <div><b>${(pct>0?"+":"−")+Math.abs(pct).toFixed(1)}%</b><span>A's time relative to B</span></div>`;
+  const maxd=Math.max(...common.map(c=>Math.abs(c.d)))||1;
+  $("duel").innerHTML=common.map(c=>{const w=Math.abs(c.d)/maxd*50,left=c.d<0?50-w:50;
+    return `<div class="drow"><div class="dtrack">${esc(c.t)}<small><span class="la">${fmt(c.a)}</span> · <span class="lb">${fmt(c.b)}</span></small></div>
+    <div class="dbar"><i style="left:${left.toFixed(1)}%;width:${w.toFixed(1)}%;background:var(${c.d<0?"--a":"--b"})"></i></div>
+    <div class="g">${gap(c.d)}</div></div>`}).join("");
+}
+
+function renderCats(){
+  $("cats").innerHTML=bikes().map(b=>`<label>${esc(pretty(b))}<select data-bike="${esc(b)}">${CATS.map(c=>`<option${c===catOf(b)?" selected":""}>${esc(c)}</option>`).join("")}</select></label>`).join("");
+}
+function render(){
+  if(!rows.length){
+    $("src").textContent="No records loaded yet";
+    $("v-track").hidden=false;$("v-duel").hidden=true;
+    $("trackFind").textContent="Run \"Open records.bat\" or load your records.ini to see your laps";
+    for(const id of ["ladder","chips","score","duel"])$(id).innerHTML="";
+    $("tbl").tBodies[0].innerHTML="";$("track").innerHTML="";return;
+  }
+  defaults();
+  fillSelect($("track"),tracks(),st.track);
+  $("v-track").hidden=st.view!=="track";$("v-duel").hidden=st.view!=="duel";
+  $("tab-track").setAttribute("aria-pressed",st.view==="track");$("tab-duel").setAttribute("aria-pressed",st.view==="duel");
+  st.view==="track"?renderTrack():renderDuel();
+  $("src").textContent=`${rows.length} laps on ${tracks().length} tracks with ${bikes().length} bikes`+(LIVE&&window.GPB_STAMP?` · read from records.ini on ${window.GPB_STAMP}`:"");
+}
+
+$("tab-track").onclick=()=>{st.view="track";render()};
+$("tab-duel").onclick=()=>{st.view="duel";render()};
+$("track").onchange=e=>{st.track=e.target.value;st.cat="All";render()};
+$("bikeA").onchange=e=>{st.a=e.target.value;render()};
+$("bikeB").onchange=e=>{st.b=e.target.value;render()};
+$("chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(b){st.cat=b.dataset.cat;render()}};
+$("tbl").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.a)st.a=b.dataset.a;if(b.dataset.b)st.b=b.dataset.b;render()};
+const toDuel=el=>{const r=el.closest("[data-bike]");if(!r)return;if(st.a!==r.dataset.bike)st.b=r.dataset.bike;st.view="duel";render();window.scrollTo({top:0})};
+$("ladder").onclick=e=>toDuel(e.target);
+$("ladder").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toDuel(e.target)}};
+$("cats").onchange=e=>{const s=e.target.closest("select");if(!s)return;overrides[s.dataset.bike]=s.value;store.set("gpbr_cats",overrides);render()};
+$("catbox").ontoggle=()=>{if($("catbox").open)renderCats()};
+$("file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const parsed=parseIni(await f.text());
+  if(!parsed.length){$("src").textContent="That file has no records in records.ini format";return}
+  rows=parsed;store.set("gpbr_rows",rows);render();if($("catbox").open)renderCats();
+};
+render();
+}
+</script>
+</body>
+</html>
