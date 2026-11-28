@@ -1,2 +1,3 @@
-# Generated from your local records.ini by update_records.ps1
+# Generated locally by update_records.ps1
 records_data.js
+telemetry_data.js

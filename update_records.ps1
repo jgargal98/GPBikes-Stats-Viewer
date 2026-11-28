@@ -1,5 +1,5 @@
-# Reads the GP Bikes records.ini, writes records_data.js next to this script
-# and opens the records comparison page with the fresh data.
+# Reads the GP Bikes records.ini and the latest telemetry sessions, writes
+# records_data.js and telemetry_data.js next to this script and opens the page.
 # Compatible with Windows PowerShell 5.1.
 
 $ErrorActionPreference = 'Stop'
@@ -8,10 +8,16 @@ $inv = [Globalization.CultureInfo]::InvariantCulture
 $here = $PSScriptRoot
 $page = Join-Path $here 'index.html'
 $out  = Join-Path $here 'records_data.js'
+$teleOut = Join-Path $here 'telemetry_data.js'
+
+# Telemetry sessions handed to the page: newest first, capped so the page stays responsive
+$maxSessions = 6
+$maxBytes = 80MB
 
 # Documents may be redirected (e.g. OneDrive), so ask Windows for the real path
 $docs = [Environment]::GetFolderPath('MyDocuments')
-$profiles = Join-Path $docs 'PiBoSo\GP Bikes\profiles'
+$gpbDocs = Join-Path $docs 'PiBoSo\GP Bikes'
+$profiles = Join-Path $gpbDocs 'profiles'
 
 # With several profiles, use the one played most recently
 $ini = Get-ChildItem -Path $profiles -Filter 'records.ini' -Recurse -ErrorAction SilentlyContinue |
@@ -53,5 +59,33 @@ else {
     # No records found: the page falls back to the data it already has
     Write-Warning "records.ini not found under $profiles"
 }
+
+function ConvertTo-JsonText([string]$s) {
+    # Fast escaping for large CSV texts (no per-character callbacks)
+    $s = $s.Replace('\', '\\').Replace('"', '\"').Replace("`r", '').Replace("`n", '\n').Replace("`t", '\t')
+    return '"' + $s.Replace('</', '<\/') + '"'
+}
+
+# The built-in telemetry plugin writes PiBoSo CSV files to the GP Bikes documents folder
+$csvs = Get-ChildItem -Path $gpbDocs -Filter '*.csv' -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending
+$sessions = New-Object System.Collections.Generic.List[string]
+$total = 0
+foreach ($csv in $csvs) {
+    if ($sessions.Count -ge $maxSessions -or ($total + $csv.Length) -gt $maxBytes) { break }
+    try {
+        # The game may still be writing the current session; open it without locking
+        $fs = New-Object IO.FileStream($csv.FullName, 'Open', 'Read', 'ReadWrite')
+        $reader = New-Object IO.StreamReader($fs, [Text.Encoding]::GetEncoding(1252))
+        $text = $reader.ReadToEnd()
+        $reader.Close()
+    }
+    catch { continue }
+    if (-not $text.StartsWith('"Format","PiBoSo CSV File"')) { continue }
+    $sessions.Add('{"name":' + (ConvertTo-JsonString $csv.Name) + ',"text":' + (ConvertTo-JsonText $text) + '}')
+    $total += $csv.Length
+}
+$tele = "window.GPB_TELEMETRY=[" + ($sessions -join ',') + "];`r`n"
+[IO.File]::WriteAllText($teleOut, $tele, (New-Object Text.UTF8Encoding $false))
 
 Start-Process $page
