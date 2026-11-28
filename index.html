@@ -10,10 +10,10 @@
 /* VOICE work: a data-analysis sheet for comparing laps, sober and exact
    IDEA a telemetry analysis screen (MoTeC-style): graph paper, hairline rules, monospaced readouts, overlay colours for two laps
    PICTURE per-track ladder of best laps as thin traces on a time scale; delta channel for two bikes in compare view
-   COLOUR graphite ground with faint grid, light ink, channel colours red (A) and cyan (B), green for the fastest
+   COLOUR graphite ground with faint grid, light ink, channel colours amber (A) and steel blue (B), soft green for the fastest
    TYPE IBM Plex Sans for text + IBM Plex Mono for every figure
    LAYOUT laptop: channel strip header, finding title, ladder full width, table below; phone: stacked rows */
-:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#3ddc84;--sel:#ff5c5c;--a:#ff5c5c;--b:#38c8f0}
+:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#6fd39c;--sel:#f0a848;--a:#f0a848;--b:#9bb8d3}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
 body{min-height:100vh}
@@ -127,7 +127,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 #teleRead{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px "IBM Plex Mono",ui-monospace,monospace;color:var(--dim);padding:10px 0;min-height:42px}
 #teleRead i{font-style:normal}
 #teleRead b{color:var(--ink);font-weight:500}
-td.pb{color:#b46cff;font-weight:500}
+td.pb{color:#c49bff;font-weight:500}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
 tr.isb td:first-child{box-shadow:inset 2px 0 var(--b)}
 tr.ideal td{color:var(--dim);font-style:italic}
@@ -176,7 +176,7 @@ tr.inv td{color:var(--dim)}
     <h2 class="find" id="duelFind"></h2>
     <div class="score" id="score"></div>
     <div class="duel" id="duel"></div>
-    <p class="note">Bar to the left (red): A is faster. To the right (blue): B is faster. Only tracks where you have a lap with both bikes.</p>
+    <p class="note">Bar to the left (amber): A is faster. To the right (steel blue): B is faster. Only tracks where you have a lap with both bikes.</p>
   </section>
 
   <section class="view" id="v-tele" hidden>
