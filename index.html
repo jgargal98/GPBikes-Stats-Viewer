@@ -129,10 +129,10 @@ table{font-size:13px}th,td{padding:6px 4px}
 #teleRead i{font-style:normal}
 #teleRead b{color:var(--ink);font-weight:500}
 td.pb{color:#b45cff;font-weight:600}
+td.cut{color:#ffb020}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
 tr.isb td:first-child{box-shadow:inset 2px 0 var(--b)}
 tr.ideal td{color:var(--dim);font-style:italic}
-tr.inv td{color:var(--dim)}
 .tempty{border:1px dashed var(--line);padding:22px;margin-top:18px;max-width:760px}
 .tempty ol{margin:8px 0 0;padding-left:20px}
 .tempty code{font-family:"IBM Plex Mono",monospace;font-size:13px}
@@ -222,7 +222,7 @@ tr.inv td{color:var(--dim)}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into equal-length sectors. Purple marks the best time in each column and the last row adds them up. Laps more than 12% slower than the best of their session (crashes, pit stops) are marked invalid and left out.</p>
+      <p class="note">Every lap on this track, split into equal-length sectors. Purple marks the best time in each column and the last row adds them up. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -420,8 +420,6 @@ function parseSession(name,text){
     s.laps.push({s,n:k+1,t0,t1,time:t1-t0,i0:idx(t0),i1:idx(t1)});
   }
   s.laps.forEach(l=>l.id=name+"#"+l.n);
-  const best=Math.min(...s.laps.map(l=>l.time));
-  s.laps.forEach(l=>l.valid=l.time<=best*1.12);
   return s;
 }
 
@@ -434,13 +432,19 @@ function resample(lap,len){
   if(lap.rs&&lap.rs.len===len)return lap.rs;
   const c=lap.s.col,n=Math.floor(len/STEP)+1;
   // Distance resets at the line; keep only the monotonic run so laps align on track position
-  const ds=[],is=[];let last=-1;
+  const ds=[],is=[],jumps=[];let last=-1,lastI=-1;
   for(let i=lap.i0;i<=lap.i1&&i<c.Time.length;i++){
     let d=c.Distance[i];
-    if(i>lap.i0+2&&d<last-500)d=len; // wrapped past the line at the end
-    if(d>=last){ds.push(d);is.push(i);last=d}
+    // Only the drop at the finish line is a wrap; a reset after a crash just pauses progress
+    const wrap=i>=lap.i1-1&&last>len*.9&&d<last-500;
+    if(wrap)d=len;
+    if(d>=last){
+      // Track position leaping ahead faster than the bike can move means the track was cut
+      if(!wrap&&lastI>=0){const dt=c.Time[i]-c.Time[lastI],v=Math.max(c.Speed[i],c.Speed[lastI])/3.6;if(d-last>v*dt*1.5+40)jumps.push([last,d])}
+      ds.push(d);is.push(i);last=d;lastI=i;
+    }
   }
-  const out={len,t:new Float64Array(n)};
+  const out={len,t:new Float64Array(n),jumps};
   const keys=Object.keys(CH).filter(k=>c[CH[k]]);
   keys.forEach(k=>out[k]=new Float64Array(n));
   let j=0;
@@ -457,7 +461,9 @@ function sectorTimes(lap,len,nS){
   const r=resample(lap,len),n=r.t.length,out=[];let prev=0;
   for(let k=1;k<=nS;k++){
     const tk=k===nS?lap.time:r.t[Math.min(n-1,Math.round(k*(n-1)/nS))];
-    out.push(tk-prev);prev=tk;
+    // A sector the rider skipped part of has no meaningful time
+    const a=(k-1)*len/nS,b=k*len/nS,cut=r.jumps.some(([f,to])=>f<b&&to>a);
+    out.push(cut?NaN:tk-prev);prev=tk;
   }
   return out;
 }
@@ -467,7 +473,7 @@ const allLaps=()=>T.sessions.flatMap(s=>s.laps);
 const lapById=id=>allLaps().find(l=>l.id===id);
 const lapLabel=l=>`${l.s.vehicle} · ${l.s.date} ${l.s.time} · L${l.n} · ${fmt(l.time)}`;
 function pickDefaults(){
-  const laps=allLaps().filter(l=>l.valid).sort((x,y)=>x.time-y.time);
+  const laps=allLaps().slice().sort((x,y)=>x.time-y.time);
   if(!lapById(T.a))T.a=laps[0]?laps[0].id:null;
   const A=lapById(T.a);
   if(!lapById(T.b)||T.b===T.a){
@@ -476,7 +482,7 @@ function pickDefaults(){
   }
 }
 function fillSel(sel,val){
-  sel.innerHTML=T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.valid?"":" (invalid)"}</option>`).join("")}</optgroup>`).join("");
+  sel.innerHTML=T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}</option>`).join("")}</optgroup>`).join("");
 }
 function render(){
   const has=T.sessions.some(s=>s.laps.length);
@@ -491,8 +497,7 @@ function render(){
   const ra=resample(A,len),rb=B?resample(B,len):null;
   T.ra=ra;T.rb=rb;
   T.delta=rb?Float64Array.from(ra.t,(t,i)=>rb.t[i]-t):null;
-  const d=B?B.time-A.time:0;
-  $("teleFind").innerHTML=B?`<span class="${d>0?"la":"lb"}">${esc(d>0?A.s.vehicle+" L"+A.n:B.s.vehicle+" L"+B.n)}</span> is ${Math.abs(d).toFixed(3)} s faster over the lap`:`${esc(A.s.vehicle)} L${A.n}: ${fmt(A.time)}`;
+  $("teleFind").innerHTML=`<span class="la">${esc(A.s.vehicle)} L${A.n}</span>`+(B?` – <span class="lb">${esc(B.s.vehicle)} L${B.n}</span>`:"");
   renderStats(A,B,ra,rb);renderSectors(A,len);drawAll();
 }
 function renderStats(A,B,ra,rb){
@@ -505,15 +510,15 @@ function renderStats(A,B,ra,rb){
 function renderSectors(A,len){
   const nS=T.sectors,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
   const rows=laps.map(l=>({l,s:sectorTimes(l,len,nS)}));
-  const ok=rows.filter(r=>r.l.valid);
-  const best=[...Array(nS)].map((_,k)=>Math.min(...ok.map(r=>r.s[k])));
+  const ok=rows;
+  const best=[...Array(nS)].map((_,k)=>Math.min(...ok.map(r=>r.s[k]).filter(v=>!isNaN(v))));
   const bestLap=Math.min(...ok.map(r=>r.l.time));
   const ideal=best.reduce((x,y)=>x+y,0);
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th>Use</th></tr>`;
-  $("secBody").innerHTML=rows.sort((x,y)=>(y.l.valid-x.l.valid)||x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}${l.valid?"":" inv"}">
-    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}${l.valid?"":" · invalid"}</span></td><td>${esc(l.s.vehicle)}</td>
-    ${s.map((v,k)=>`<td class="n${l.valid&&v===best[k]?" pb":""}">${v.toFixed(3)}</td>`).join("")}
-    <td class="n${l.valid&&l.time===bestLap?" pb":""}">${fmt(l.time)}</td>
+  $("secBody").innerHTML=rows.sort((x,y)=>x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
+    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span></td><td>${esc(l.s.vehicle)}</td>
+    ${s.map((v,k)=>`<td class="n${v===best[k]?" pb":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
+    <td class="n${l.time===bestLap?" pb":""}">${fmt(l.time)}</td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
     +`<tr class="ideal"><td colspan="2">Ideal lap (best sectors)</td>${best.map(v=>`<td class="n">${v.toFixed(3)}</td>`).join("")}<td class="n">${fmt(ideal)}</td><td></td></tr>`;
 }
