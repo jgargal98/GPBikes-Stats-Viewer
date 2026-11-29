@@ -34,7 +34,7 @@ To keep every session and get finer data, copy [`config/telemetry.ini`](config/t
 
 | Key | Value | Effect |
 | --- | --- | --- |
-| `sample_rate` | `25` | Samples per second (default 10). Keep it below your lowest frame rate: when the game drops under it, the plugin's clock falls behind real time and laps look faster than they were. |
+| `sample_rate` | `25` | Samples per second (default 10). |
 | `unique_filename` | `1` | One dated file per session instead of overwriting `logdata.csv`. |
 | `disable` | `0` | Set to `1` to turn the plugin off. |
 
@@ -48,7 +48,8 @@ How the comparison works:
 - Both laps are resampled every 2 m of track distance, so laps from different bikes line up on the same corners.
 - Sectors are equal-length slices of the track. Each bike gets its own ideal lap from its best time in each sector; purple marks the best of any bike, green the best of that bike.
 - Each bike's ideal lap can be picked as lap A or B: it is stitched together from that bike's best sectors, so you can see exactly where a real lap loses time against it.
-- Laps where, in some quarter of the lap, the bike covered clearly less distance than the track (the clock fell behind, or the track was cut) are tagged *short*; their affected sectors are underlined and kept out of bests.
+- The telemetry plugin's clock drifts from game time by a few percent during a session, which made laps look up to 2-3 s faster. The viewer rebuilds real time from the bike's position and speed, so lap and sector times match the game to within about a tenth.
+- Laps where, in some quarter of the lap, the bike covered clearly less distance than the track (the track was cut) are tagged *short*; their affected sectors are underlined and kept out of bests.
 - Every lap counts. A sector where the track position leaps ahead faster than the bike can move (the rider left the track and rejoined further on) is shown as *cut* and left out of the bests.
 
 ## Files

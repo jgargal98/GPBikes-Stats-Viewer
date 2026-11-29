@@ -268,7 +268,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track: the track was cut, or the telemetry clock fell behind real time. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
+      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. Lap times are rebuilt from the bike's position and speed, so drift in the telemetry clock no longer shows up here. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -440,6 +440,43 @@ function splitCsvLine(l){
     else if(c==='"')q=true;else if(c===','){out.push(cur);cur=""}else cur+=c}
   out.push(cur);return out;
 }
+// The telemetry plugin stamps samples with a fixed step, and its clock drifts from game
+// time in steps of a few percent during a session. The bike's position and speed are
+// still right, so real time per sample is rebuilt from them: over a +-10 s window,
+// distance travelled on the map divided by speed x logged time gives the clock error.
+// Rewrites col.Time in place (raw values kept in col.RawTime) and returns a function
+// mapping a raw timestamp (e.g. a beacon) onto the corrected axis, or null if the
+// file has no position channels.
+function fixClock(col){
+  const t=col.Time,x=col.PosX,y=col.PosY,v=col.Speed;
+  if(!t||!x||!y||!v||t.length<2)return null;
+  const n=t.length,cp=new Float64Array(n+1),cv=new Float64Array(n+1);
+  for(let i=0;i<n;i++){
+    let p=0,q=0;
+    if(i+1<n&&v[i]>40){
+      const step=Math.hypot(x[i+1]-x[i],y[i+1]-y[i]),exp=v[i]/3.6*(t[i+1]-t[i]);
+      // Slow running is too noisy, and teleports (crash resets) are not movement
+      if(step<exp*3){p=step;q=exp}
+    }
+    cp[i+1]=cp[i]+p;cv[i+1]=cv[i]+q;
+  }
+  const H=10,fixed=new Float64Array(n);fixed[0]=t[0];
+  let lo=0,hi=0,ratio=1;
+  for(let i=0;i+1<n;i++){
+    while(t[lo]<t[i]-H)lo++;
+    while(hi<n&&t[hi]<=t[i]+H)hi++;
+    const p=cp[hi]-cp[lo],q=cv[hi]-cv[lo];
+    // Need a few hundred metres at speed to trust the ratio; otherwise keep the last one
+    if(q>200)ratio=p/q;
+    fixed[i+1]=fixed[i]+(t[i+1]-t[i])*ratio;
+  }
+  col.RawTime=t;col.Time=fixed;
+  return bt=>{
+    let a=0,b=n-1;while(a<b){const m=(a+b)>>1;t[m]<bt?a=m+1:b=m}
+    return fixed[a]+(bt-t[a]);
+  };
+}
+
 function parseSession(name,text){
   const lines=text.split(/\r?\n/);
   const meta={};let i=0;
@@ -456,7 +493,9 @@ function parseSession(name,text){
     for(let k=0;k<n;k++)data[k].push(+p[k]);
   }
   const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(data[k]));
-  const beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0);
+  let beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0);
+  const fix=fixClock(col);
+  if(fix)beacons=beacons.map(fix);
   const s={name,venue:meta.Venue||"?",vehicle:meta.Vehicle||"?",date:meta.Date||"",time:meta.Time||"",rate:+meta["Sample Rate"]||0,col,laps:[]};
   const t=col.Time;
   const idx=bt=>{let lo=0,hi=t.length-1;while(lo<hi){const m=(lo+hi)>>1;t[m]<bt?lo=m+1:hi=m}return lo};
@@ -467,13 +506,13 @@ function parseSession(name,text){
   s.laps.forEach(l=>l.id=name+"#"+l.n);
   // Distance the bike really covered (speed x time) against the track position reached.
   // A full lap sits near 1 (the racing line is a little shorter than the centreline);
-  // well below it, either the track was cut or the plugin's clock fell behind real time.
+  // well below it, the track was cut (clock drift is already removed by fixClock).
   // Checked per quarter of the lap: shorter stretches vary too much with the line taken.
   let top=0;for(let i=0;i<col.Distance.length;i++)top=Math.max(top,col.Distance[i]);
   s.laps.forEach(l=>{
     const run=[0,0,0,0],q=top/4;
     for(let i=l.i0;i<l.i1;i++)run[Math.min(3,Math.floor(col.Distance[i]/q))]+=col.Speed[i]/3.6*(t[i+1]-t[i]);
-    l.cover=run.map(v=>v/q);l.shortQ=l.cover.map(c=>c<.975);l.short=l.shortQ.some(Boolean);
+    l.cover=run.map(v=>v/q);l.shortQ=l.cover.map(c=>c<.96);l.short=l.shortQ.some(Boolean);
   });
   return s;
 }
@@ -614,7 +653,7 @@ function renderSectors(A,len){
     return [b,{bs,lap:Math.min(...(clean.length?clean:rs).map(r=>r.l.time)),ideal:bs.reduce((x,y)=>x+y,0)}]}));
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
   $("secBody").innerHTML=rows.sort((x,y)=>x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: the track was cut, or the telemetry clock fell behind because the game ran below the plugin's sample rate. The real lap time is longer.">short</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
+    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
     ${s.map((v,k)=>`<td class="n${shortSectors(l,nS)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
