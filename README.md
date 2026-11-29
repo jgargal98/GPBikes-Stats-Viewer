@@ -40,6 +40,8 @@ To keep every session and get finer data, copy [`config/telemetry.ini`](config/t
 
 `Open records.bat` loads the six most recent sessions automatically. Any other file can be added with **Add telemetry CSV** or by dropping it on the page.
 
+To look at part of a lap, drag across any chart, pick a sector button, or click a braking zone in the table. The charts, the distance axis and the map follow that stretch, and the delta restarts at zero so it shows the time gained or lost inside it. Double-click a chart or press *Full lap* to go back.
+
 How the comparison works:
 
 - Laps are split at the finish-line markers stored in the file.

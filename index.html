@@ -132,6 +132,16 @@ table{font-size:13px}th,td{padding:6px 4px}
 .maplap button[aria-pressed=true]{background:#232a32;border-color:#4b5560}
 .maptabs button[aria-pressed=true]{background:#232a32;box-shadow:inset 0 -2px var(--a)}
 #tMap .gn{font:600 12px "IBM Plex Mono",monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+.zoombar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:4px 0 8px;border-bottom:1px solid var(--line)}
+.zoombar b{font:500 14px "IBM Plex Mono",monospace}
+.zl-lab,.zhint{color:var(--dim);font-size:13px}
+.zhint{margin-left:auto}
+.zsec{display:flex;gap:4px}
+.zoombar button{min-height:32px;font-size:13px;padding:0 10px}
+.zoombar button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
+.zoombar button:disabled{opacity:.4;cursor:default}
+.chart .selr{fill:var(--ink);opacity:.08}
+.charts{user-select:none}
 #tMap .zl{fill:var(--ink);font:12px "IBM Plex Mono",monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 .rampbar{display:inline-block;width:70px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf)}
 .zones{border-top:1px solid var(--line);padding:4px 10px 10px;max-height:min(46vh,520px);overflow:auto}
@@ -224,6 +234,12 @@ tr.ideal td{color:var(--dim);font-style:italic}
       <div class="tstats" id="teleStats"></div>
       <div class="tgrid">
         <div>
+          <div class="zoombar">
+            <span class="zl-lab">View</span><b id="zoomInfo">Full lap</b>
+            <div class="zsec" id="zoomSec" role="group" aria-label="Zoom to a sector"></div>
+            <button id="zoomReset" disabled>Full lap</button>
+            <span class="zhint">Drag on a chart to zoom in · double-click to go back</span>
+          </div>
           <div id="teleRead"></div>
           <div class="charts" id="charts">
             <svg id="cSpeed" class="chart h-speed"></svg>
@@ -309,7 +325,7 @@ function parseIni(text){
 function defaults(){
   const counts={};rows.forEach(r=>counts[r[0]]=(counts[r[0]]||0)+1);
   // Open on the track of the most recent record: usually what was just ridden
-  if(!st.track||!counts[st.track])st.track=rows.reduce((m,r)=>r[3]>m[3]?r:m,rows[0])[0];
+  if(rows.length&&(!st.track||!counts[st.track]))st.track=rows.reduce((m,r)=>r[3]>m[3]?r:m,rows[0])[0];
   const lt=lapsOn(st.track);
   if(!st.a||!bikes().includes(st.a))st.a=lt[0]?lt[0][1]:bikes()[0];
   if(!st.b||!bikes().includes(st.b)||st.b===st.a)st.b=(lt.find(r=>catOf(r[1])!==catOf(st.a))||lt[1]||[0,bikes().find(b=>b!==st.a)])[1];
@@ -574,7 +590,7 @@ function render(){
   T.ra=ra;T.rb=rb;
   T.delta=rb?Float64Array.from(ra.t,(t,i)=>rb.t[i]-t):null;
   $("teleFind").innerHTML=`<span class="la">${esc(lapName(A))}</span>`+(B?` – <span class="lb">${esc(lapName(B))}</span>`:"");
-  renderStats(A,B,ra,rb);renderSectors(A,len);drawAll();
+  renderStats(A,B,ra,rb);renderSectors(A,len);renderZoomBar();setView(T.view);
 }
 function renderStats(A,B,ra,rb){
   const st=r=>{let vmax=0,vmin=1e9;for(let i=0;i<r.speed.length;i++){vmax=Math.max(vmax,r.speed[i]);vmin=Math.min(vmin,r.speed[i])}
@@ -615,26 +631,55 @@ const PANELS=[
   {id:"cLat",label:"Lateral G",keys:["lat"],h:90}
 ];
 const ML=46,MR=10;
+// Visible stretch of the lap as resampled indices [g0, g1]
+function viewRange(){
+  const n=T.ra?T.ra.t.length:0;
+  if(!T.view||T.view[1]>=n||T.view[1]-T.view[0]<10)return [0,Math.max(0,n-1)];
+  return T.view;
+}
+const zoomed=()=>{const n=T.ra?T.ra.t.length:0,[a,b]=viewRange();return n&&(a>0||b<n-1)};
+function niceStep(m){const p=Math.pow(10,Math.floor(Math.log10(m))),f=m/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
 function drawPanel(p){
   const svg=$(p.id);if(!svg||!T.ra)return;
-  const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,n=ra.t.length;
+  const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
+  // When zoomed, the delta restarts at zero so it shows what is gained or lost inside the stretch
+  const base=p.delta&&T.delta&&zoomed()?T.delta[g0]:0;
   const series=p.delta?(T.delta?[{v:T.delta,c:"var(--ink)"}]:[]):[...(rb?[{v:rb[p.keys[0]],c:"var(--b)"}]:[]),{v:ra[p.keys[0]],c:"var(--a)"}];
   if(!series.length||!series[0].v){svg.innerHTML="";return}
   let lo=p.min??Infinity,hi=p.max??-Infinity;
-  series.forEach(s=>{for(let i=0;i<n;i++){if(p.min==null)lo=Math.min(lo,s.v[i]);if(p.max==null)hi=Math.max(hi,s.v[i])}});
+  series.forEach(s=>{for(let i=g0;i<=g1;i++){const v=s.v[i]-base;if(p.min==null)lo=Math.min(lo,v);if(p.max==null)hi=Math.max(hi,v)}});
   if(p.delta){const m=Math.max(Math.abs(lo),Math.abs(hi),.05);lo=-m;hi=m}
   if(hi-lo<1e-6)hi=lo+1;
   const pad=(hi-lo)*.06;if(p.min==null&&!p.delta)lo-=pad;if(p.max==null&&!p.delta)hi+=pad;
-  const X=i=>ML+i/(n-1)*(W-ML-MR),Y=v=>6+(1-(v-lo)/(hi-lo))*(H-24);
-  const stride=Math.max(1,Math.floor(n/(W*1.5)));
-  const path=v=>{let d="";for(let i=0;i<n;i+=stride){const x=X(i).toFixed(1),y=Y(v[i]).toFixed(1);d+=(i?(p.step?`H${x}V${y}`:`L${x},${y}`):`M${x},${y}`)}return d};
+  const X=i=>ML+(i-g0)/span*(W-ML-MR),Y=v=>6+(1-(v-lo)/(hi-lo))*(H-24);
+  const stride=Math.max(1,Math.floor(span/(W*1.5)));
+  const path=v=>{let d="";for(let i=g0;i<=g1;i+=stride){const x=X(i).toFixed(1),y=Y(v[i]-base).toFixed(1);d+=(i>g0?(p.step?`H${x}V${y}`:`L${x},${y}`):`M${x},${y}`)}return d};
+  const n=ra.t.length;
   // Sector boundaries and grid
-  let g="";for(let k=1;k<T.sectors;k++){const x=X(k*(n-1)/T.sectors).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="sb"/>`}
+  let g="";for(let k=1;k<T.sectors;k++){const gi=k*(n-1)/T.sectors;if(gi<=g0||gi>=g1)continue;const x=X(gi).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="sb"/>`}
   const ticks=[lo,(lo+hi)/2,hi].map(v=>`<text x="${ML-6}" y="${Y(v)+4}" class="ax" text-anchor="end">${Math.abs(v)<10&&v%1?v.toFixed(p.delta?2:1):Math.round(v)}</text><line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/>`).join("");
   const zero=p.delta?`<line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>`:"";
-  let xl="";if(p.id==="cLat"){const km=T.len/1000;for(let k=0;k<=Math.floor(km);k+=W<520?2:1)xl+=`<text x="${X(k*1000/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${k} km</text>`}
-  svg.innerHTML=g+ticks+zero+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="1.4"/>`).join("")
-    +`<text x="${ML+6}" y="16" class="pl">${p.label}</text>`+xl+`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
+  // Distance axis under the last chart: km on the full lap, metres when zoomed
+  let xl="";
+  if(p.id==="cLat"){
+    const m0=g0*STEP,m1=g1*STEP,step=niceStep((m1-m0)/(W<520?4:8));
+    for(let m=Math.ceil(m0/step)*step;m<=m1;m+=step){const lab=step>=1000?(m/1000)+" km":m>=1000?(m/1000).toFixed(step>=100?1:2)+" km":m+" m";xl+=`<text x="${X(m/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${lab}</text>`}
+  }
+  svg.innerHTML=g+ticks+zero+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
+    +`<text x="${ML+6}" y="16" class="pl">${p.label}${p.delta&&zoomed()?" · from start of view":""}</text>`+xl
+    +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
+    +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
+}
+// Set the visible stretch and redraw; null shows the full lap
+function setView(range){
+  T.view=range;drawAll();
+  const z=zoomed(),[a,b]=viewRange();
+  $("zoomInfo").textContent=z?`${(a*STEP).toFixed(0)}–${(b*STEP).toFixed(0)} m (${((b-a)*STEP).toFixed(0)} m)`:"Full lap";
+  $("zoomReset").disabled=!z;
+  document.querySelectorAll("#zoomSec button").forEach(btn=>btn.setAttribute("aria-pressed",z&&+btn.dataset.s===T.zoomSec));
+}
+function renderZoomBar(){
+  $("zoomSec").innerHTML=[...Array(T.sectors)].map((_,k)=>`<button data-s="${k}" aria-pressed="false">S${k+1}</button>`).join("");
 }
 // Braking zones: where the front brake comes on and where the throttle opens again
 function brakeZones(r){
@@ -682,7 +727,8 @@ function drawMap(){
   $("mapLap").hidden=!(mode==="speed"||mode==="gear")||!T.rb;
   document.querySelectorAll("#mapLap button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lap===lapSel));
   const W=svg.clientWidth,H=svg.clientHeight,r=T.ra,n=r.x.length;
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<n;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);y0=Math.min(y0,r.y[i]);y1=Math.max(y1,r.y[i])}
+  const [v0,v1]=viewRange();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=v0;i<=v1;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);y0=Math.min(y0,r.y[i]);y1=Math.max(y1,r.y[i])}
+  if(zoomed()){const m=Math.max(x1-x0,y1-y0)*.12+15;x0-=m;x1+=m;y0-=m;y1+=m}
   const s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
   const P=i=>[ox+(r.x[Math.max(0,Math.min(n-1,i))]-x0)*s,H-(oy+(r.y[Math.max(0,Math.min(n-1,i))]-y0)*s)];T.mapP=P;
   // Unit normal to the track at i, so A and B marks sit on either side of the line
@@ -697,23 +743,25 @@ function drawMap(){
     else if(mode==="speed"&&lapSel==="diff"){const dv=T.ra.speed[i]-T.rb.speed[i];c=Math.abs(dv)<2?"var(--even)":mix(Math.abs(dv)/25,dv>0?"var(--a)":"var(--b)")}
     else if(mode==="speed")c=ramp((show.speed[i]-vlo)/(vhi-vlo||1));
     else {c="#3a414b";w=6}
-    out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+    const fade=zoomed()&&(i+seg<v0||i>v1)?' opacity=".18"':"";
+    out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="${zoomed()?w+2:w}" stroke-linecap="round"${fade}/>`;
   }
   if(mode==="brake"){
-    const mark=(zs,col,side)=>zs.map(z=>{
+    const inView=i=>!zoomed()||(i>=v0&&i<=v1);
+    const mark=(zs,col,side)=>zs.filter(z=>inView(z.start)).map(z=>{
       const [px,py]=P(z.start),[nx,ny]=N(z.start),o=side*9;
       let m=`<rect x="${(px+nx*o-4).toFixed(1)}" y="${(py+ny*o-4).toFixed(1)}" width="8" height="8" fill="${col}" transform="rotate(45 ${(px+nx*o).toFixed(1)} ${(py+ny*o).toFixed(1)})"/>`;
-      if(z.gas>=0){const [gx,gy]=P(z.gas),[mx,my]=N(z.gas);m+=`<circle cx="${(gx+mx*o).toFixed(1)}" cy="${(gy+my*o).toFixed(1)}" r="4" fill="none" stroke="${col}" stroke-width="2"/>`}
+      if(z.gas>=0&&inView(z.gas)){const [gx,gy]=P(z.gas),[mx,my]=N(z.gas);m+=`<circle cx="${(gx+mx*o).toFixed(1)}" cy="${(gy+my*o).toFixed(1)}" r="4" fill="none" stroke="${col}" stroke-width="2"/>`}
       return m}).join("");
     T.zonesA=brakeZones(T.ra);T.zonesB=T.rb?brakeZones(T.rb):[];
     out+=mark(T.zonesA,"var(--a)",1)+(T.rb?mark(T.zonesB,"var(--b)",-1):"");
-    T.zonesA.forEach((z,k)=>{const [px,py]=P(z.start),[nx,ny]=N(z.start);
+    T.zonesA.forEach((z,k)=>{if(!inView(z.start))return;const [px,py]=P(z.start),[nx,ny]=N(z.start);
       // Keep zone numbers inside the map
       const lx=Math.max(10,Math.min(W-10,px+nx*24)),ly=Math.max(14,Math.min(H-6,py+ny*24+4));
       out+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="zl" text-anchor="middle">${k+1}</text>`});
   }
   if(mode==="gear"){
-    const label=(r2,col,side)=>shiftPoints(r2).map(sh=>{
+    const label=(r2,col,side)=>shiftPoints(r2).filter(sh=>!zoomed()||(sh.i>=v0&&sh.i<=v1)).map(sh=>{
       const [px,py]=P(sh.i),[nx,ny]=N(sh.i),o=side*12;
       const lx=Math.max(8,Math.min(W-8,px+nx*o)),ly=Math.max(12,Math.min(H-4,py+ny*o+4));
       return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2" fill="${col}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="gn" fill="${col}" text-anchor="middle">${sh.g}</text>`}).join("");
@@ -747,7 +795,7 @@ function drawAll(){PANELS.forEach(drawPanel);drawMap();setCursor(T.cursor)}
 function setCursor(i){
   T.cursor=i;const n=T.ra?T.ra.t.length:0;
   if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read both laps at that spot.";return}
-  PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const x=ML+i/(n-1)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
+  PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const [g0,g1]=viewRange(),x=i<g0||i>g1?-9:ML+(i-g0)/Math.max(1,g1-g0)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
   const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
   const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
   $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
@@ -774,16 +822,39 @@ $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
 $("mapTabs").onclick=e=>{const b=e.target.closest("[data-map]");if(b){T.mapMode=b.dataset.map;drawMap();setCursor(T.cursor)}};
 $("mapLap").onclick=e=>{const b=e.target.closest("[data-lap]");if(b){T.mapLap=b.dataset.lap;drawMap();setCursor(T.cursor)}};
-$("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(r)setCursor(+r.dataset.i)};
+$("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(!r)return;
+  const i=+r.dataset.i,z=T.zonesA.find(x=>x.start===i),n=T.ra.t.length,end=z&&z.gas>=0?z.gas:i+Math.round(150/STEP);
+  T.zoomSec=null;setView([Math.max(0,i-Math.round(120/STEP)),Math.min(n-1,end+Math.round(120/STEP))]);setCursor(i)};
+$("zoomReset").onclick=()=>{T.zoomSec=null;setView(null)};
+$("zoomSec").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||!T.ra)return;const k=+b.dataset.s,n=T.ra.t.length;
+  if(T.zoomSec===k){T.zoomSec=null;setView(null);return}
+  T.zoomSec=k;setView([Math.round(k*(n-1)/T.sectors),Math.round((k+1)*(n-1)/T.sectors)])};
 $("swapAB").onclick=()=>{[T.a,T.b]=[T.b,T.a];render()};
-$("nSec").onchange=e=>{T.sectors=+e.target.value;render()};
+$("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
 $("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
+// Index under the pointer, within the visible range
+const idxAt=(svg,e)=>{const r=svg.getBoundingClientRect(),[g0,g1]=viewRange();const f=(e.clientX-r.left-ML)/(r.width-ML-MR);return f<0||f>1?null:Math.round(g0+f*(g1-g0))};
+let drag=null;
+$("charts").addEventListener("pointerdown",e=>{
+  const svg=e.target.closest("svg");if(!svg||!T.ra||e.button!==0)return;
+  const i=idxAt(svg,e);if(i==null)return;drag={i0:i,i1:i};svg.setPointerCapture(e.pointerId);
+});
 $("charts").addEventListener("pointermove",e=>{
   const svg=e.target.closest("svg");if(!svg||!T.ra)return;
-  const r=svg.getBoundingClientRect(),n=T.ra.t.length;
-  const f=(e.clientX-r.left-ML)/(r.width-ML-MR);if(f<0||f>1)return;
-  setCursor(Math.round(f*(n-1)));
+  const i=idxAt(svg,e);if(i==null)return;
+  setCursor(i);
+  if(drag){
+    // Show the stretch being selected on every chart
+    drag.i1=i;const [g0,g1]=viewRange(),a=Math.min(drag.i0,i),b=Math.max(drag.i0,i);
+    PANELS.forEach(p=>{const s=$(p.id),r=$(p.id+"-sel");if(!r)return;const w=s.clientWidth-ML-MR,X=k=>ML+(k-g0)/Math.max(1,g1-g0)*w;r.setAttribute("x",X(a));r.setAttribute("width",Math.max(0,X(b)-X(a)))});
+  }
 });
+$("charts").addEventListener("pointerup",()=>{
+  if(!drag)return;const a=Math.min(drag.i0,drag.i1),b=Math.max(drag.i0,drag.i1);drag=null;
+  // A real drag (over 20 m) zooms; a click leaves the view alone
+  if(b-a>=10/STEP){T.zoomSec=null;setView([a,b])}else drawAll();
+});
+$("charts").addEventListener("dblclick",()=>{T.zoomSec=null;setView(null)});
 const ro=new ResizeObserver(()=>{if(!$("v-tele").hidden)drawAll()});
 ro.observe($("charts"));
 
