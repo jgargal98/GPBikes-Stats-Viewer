@@ -308,9 +308,8 @@ function parseIni(text){
 }
 function defaults(){
   const counts={};rows.forEach(r=>counts[r[0]]=(counts[r[0]]||0)+1);
-  // Track with the most categories represented makes the best opening view
-  const score=t=>new Set(lapsOn(t).map(r=>catOf(r[1]))).size*100+counts[t];
-  if(!st.track||!counts[st.track])st.track=tracks().sort((x,y)=>score(y)-score(x))[0];
+  // Open on the track of the most recent record: usually what was just ridden
+  if(!st.track||!counts[st.track])st.track=rows.reduce((m,r)=>r[3]>m[3]?r:m,rows[0])[0];
   const lt=lapsOn(st.track);
   if(!st.a||!bikes().includes(st.a))st.a=lt[0]?lt[0][1]:bikes()[0];
   if(!st.b||!bikes().includes(st.b)||st.b===st.a)st.b=(lt.find(r=>catOf(r[1])!==catOf(st.a))||lt[1]||[0,bikes().find(b=>b!==st.a)])[1];
@@ -544,8 +543,12 @@ function resampleIdeal(lap,len){
 const lapById=id=>allLaps().find(l=>l.id===id)||(String(id).startsWith("ideal|")?idealLaps().find(l=>l.id===id):null);
 const lapName=l=>l.virtual?`${l.s.vehicle} ideal`:`${l.s.vehicle} L${l.n}`;
 const lapLabel=l=>`${l.s.vehicle} · ${l.s.date} ${l.s.time} · L${l.n} · ${fmt(l.time)}`;
+// Session start as a sortable number (the file stores MM/DD/YY and hh:mm:ss)
+const stamp=s=>{const [m,d,y]=(s.date||"").split("/").map(Number),[h,mi,se]=(s.time||"").split(":").map(Number);return ((((y||0)*100+(m||0))*100+(d||0))*100+(h||0))*10000+(mi||0)*100+(se||0)};
 function pickDefaults(){
-  const laps=allLaps().slice().sort((x,y)=>(x.short-y.short)||x.time-y.time);
+  // Start from the latest session's track, best clean lap first
+  const latest=T.sessions.reduce((m,s)=>!m||stamp(s)>stamp(m)?s:m,null);
+  const laps=allLaps().filter(l=>!latest||l.s.venue===latest.venue).sort((x,y)=>(x.short-y.short)||x.time-y.time);
   if(!lapById(T.a))T.a=laps[0]?laps[0].id:null;
   const A=lapById(T.a);
   if(!lapById(T.b)||T.b===T.a){
