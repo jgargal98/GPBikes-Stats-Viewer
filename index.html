@@ -140,6 +140,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 .zoombar button{min-height:32px;font-size:13px;padding:0 10px}
 .zoombar button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
 .zoombar button:disabled{opacity:.4;cursor:default}
+.chart .cv{font:12px "IBM Plex Mono",ui-monospace,monospace;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .chart .selr{fill:var(--ink);opacity:.08}
 .charts{user-select:none}
 .ctabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);padding-top:10px}
@@ -877,10 +878,13 @@ function drawPanel(p){
     [[ra,"var(--a)"],...(rb?[[rb,"var(--b)"]]:[])].forEach(([r,c])=>{const i=topIndex(r);if(i<g0||i>g1)return;
       marks+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(r.speed[i]).toFixed(1)}" r="4" fill="${c}"/>`});
   }
+  // Kept for the cursor: where each series sits on this chart
+  p.view={X,Y,base,series,W,H};
   svg.innerHTML=g+ticks+zero+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
     +`<text x="${ML+6}" y="16" class="pl">${p.label}${p.delta&&zoomed()?" · from start of view":""}</text>`+xl
     +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
-    +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
+    +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`
+    +`<g id="${p.id}-val"></g>`;
 }
 // Set the visible stretch and redraw; null shows the full lap
 function setView(range){
@@ -1017,17 +1021,31 @@ function renderMapSide(mode,vlo,vhi,lapSel){
     +`</tbody></table><p class="note">"B vs A": positive means B brakes later. Click a row to put the cursor on that brake point.</p>`;
 }
 function drawAll(){PANELS.forEach(drawPanel);drawMap();setCursor(T.cursor)}
+// Cursor values sit on each chart, next to the point of each line, in the lap's colour
+function cursorValues(p,i,x){
+  const gv=$(p.id+"-val"),v=p.view;if(!gv||!v)return;
+  if(x<0){gv.innerHTML="";return}
+  const fmtv=val=>p.delta?sgn(val):val.toFixed(p.f);
+  const pts=v.series.map(s=>({y:v.Y(s.v[i]-v.base),c:s.c,t:fmtv(s.v[i])}));
+  // Labels go right of the cursor, or left near the right edge; close ones are pushed apart
+  const right=x<v.W-90,top=10,bottom=v.H-22,gap=14;
+  const lab=pts.map(q=>({...q,ly:q.y})).sort((a,b)=>a.ly-b.ly);
+  for(let k=1;k<lab.length;k++)if(lab[k].ly-lab[k-1].ly<gap)lab[k].ly=lab[k-1].ly+gap;
+  const over=lab.length?lab[lab.length-1].ly-bottom:0;if(over>0)lab.forEach(q=>q.ly-=over);
+  lab.forEach(q=>{if(q.ly<top)q.ly=top});
+  gv.innerHTML=pts.map(q=>`<circle cx="${x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="3" fill="${q.c}"/>`).join("")
+    +lab.map(q=>`<text x="${(x+(right?7:-7)).toFixed(1)}" y="${(q.ly+4).toFixed(1)}" class="cv" fill="${p.delta?"var(--ink)":q.c}" text-anchor="${right?"start":"end"}">${q.t}</text>`).join("");
+}
 function setCursor(i){
   T.cursor=i;const n=T.ra?T.ra.t.length:0;
-  if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read the values at that spot.";return}
-  PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const [g0,g1]=viewRange(),x=i<g0||i>g1?-9:ML+(i-g0)/Math.max(1,g1-g0)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
+  if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read the values on each one.";return}
+  const [g0,g1]=viewRange();
+  PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;
+    const x=i<g0||i>g1?-9:ML+(i-g0)/Math.max(1,g1-g0)*(svg.clientWidth-ML-MR);
+    l.setAttribute("x1",x);l.setAttribute("x2",x);cursorValues(p,i,x)});
   const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
-  const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
-  // Values at the cursor for every chart on screen
-  const val=(p,r)=>{const sr=seriesOf(p,r);return sr?sr[i].toFixed(p.f):"—"};
-  $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
-    +PANELS.filter(p=>!p.delta).map(p=>`<span>${p.short} <i class="la">${val(p,a)}</i>${b?` <i class="lb">${val(p,b)}</i>`:""}</span>`).join("")
-    +(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
+  // Only the position stays up here; the values are on the charts
+  $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`+(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
 }
 
 // --- Events --------------------------------------------------------------
