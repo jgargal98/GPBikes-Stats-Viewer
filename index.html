@@ -1110,16 +1110,15 @@ function drawMap(){
     if(lapSel!=="b")out+=label(T.ra,"var(--a)",1);
     if(T.rb&&lapSel!=="a")out+=label(T.rb,"var(--b)",-1);
   }
-  // Sectors: a bar across the track where each one starts, its name beside its middle
+  // Sectors: a bar across the track where each one ends, labelled with that sector's name;
+  // the last one ends at the finish line, which keeps the S/F label
   const at=i=>tm?Q(tm.cx[i],tm.cy[i]):P(i),halfPx=(tm?tm.half*s:5)+5,inView=i=>!zoomed()||(i>=v0&&i<=v1);
   const clampX=x=>Math.max(14,Math.min(W-14,x)),clampY=y=>Math.max(14,Math.min(H-6,y));
   T.fr.slice(0,-1).forEach((f,k)=>{
-    const b=Math.round(f*(n-1)),m=Math.round((f+T.fr[k+1])/2*(n-1));
-    if(inView(b)){const [px,py]=at(b),[nx,ny]=N(b);
-      out+=`<line x1="${(px-nx*halfPx).toFixed(1)}" y1="${(py-ny*halfPx).toFixed(1)}" x2="${(px+nx*halfPx).toFixed(1)}" y2="${(py+ny*halfPx).toFixed(1)}" class="${k?"secb":"secb sf"}"/>`;
-      if(!k)out+=`<text x="${clampX(px+nx*(halfPx+12)).toFixed(1)}" y="${clampY(py+ny*(halfPx+12)+4).toFixed(1)}" class="secl" text-anchor="middle">S/F</text>`}
-    if(inView(m)){const [px,py]=at(m),[nx,ny]=N(m),o=halfPx+16;
-      out+=`<text x="${clampX(px-nx*o).toFixed(1)}" y="${clampY(py-ny*o+4).toFixed(1)}" class="secl" text-anchor="middle">S${k+1}</text>`}
+    const b=Math.round(f*(n-1));if(!inView(b))return;
+    const [px,py]=at(b),[nx,ny]=N(b),o=halfPx+12;
+    out+=`<line x1="${(px-nx*halfPx).toFixed(1)}" y1="${(py-ny*halfPx).toFixed(1)}" x2="${(px+nx*halfPx).toFixed(1)}" y2="${(py+ny*halfPx).toFixed(1)}" class="${k?"secb":"secb sf"}"/>`
+      +`<text x="${clampX(px+nx*o).toFixed(1)}" y="${clampY(py+ny*o+4).toFixed(1)}" class="secl" text-anchor="middle">${k?"S"+k:"S/F"}</text>`;
   });
   // Speed trap as a bar across the track, and each lap's top-speed point on its side of the line
   const ti=trapIndex(lapById(T.a).s.venue);
@@ -1147,7 +1146,8 @@ function renderMapSide(mode,vlo,vhi,lapSel){
   else if(mode==="gear")leg.innerHTML=`Number = gear engaged at that point (quick sequences show the final gear) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   else leg.innerHTML=`◆ brake on · ○ throttle back on (30%) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   if(mode!=="brake"&&mode!=="gear")leg.innerHTML+=` · ▲ top speed`;
-  if(trapIndex(lapById(T.a).s.venue)!=null)leg.innerHTML+=` · white bars: sector starts · dashed: speed trap`;
+  leg.innerHTML+=` · white bars: end of each sector`;
+  if(trapIndex(lapById(T.a).s.venue)!=null)leg.innerHTML+=` · dashed: speed trap`;
   if(mode!=="brake"){list.hidden=true;list.innerHTML="";return}
   list.hidden=false;
   const pairs=pairZones(T.zonesA,T.zonesB),m=k=>(k*STEP).toFixed(0);
