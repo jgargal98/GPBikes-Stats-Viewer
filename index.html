@@ -243,6 +243,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
       <label for="lapA"><span class="la">Lap A</span><select id="lapA"></select></label>
       <button id="swapAB" aria-label="Swap laps A and B">Swap</button>
       <label for="lapB"><span class="lb">Lap B</span><select id="lapB"></select></label>
+      <label for="alsoShow">Also show<select id="alsoShow"><option value="">Nothing</option><option value="best">Best 5 laps</option><option value="session">Rest of A's session</option></select></label>
       <label for="nSec">Sectors<select id="nSec"><option>3</option><option selected>4</option><option>5</option><option>6</option><option>8</option></select></label>
       <button class="file">Add telemetry CSV<input type="file" id="teleFile" accept=".csv" multiple aria-label="Add telemetry CSV files"></button>
     </div>
@@ -820,6 +821,11 @@ function render(){
   const tv=$("v-tele").style;
   A.virtual?tv.setProperty("--a","var(--ideal)"):tv.removeProperty("--a");
   B&&B.virtual?tv.setProperty("--b","var(--ideal)"):tv.removeProperty("--b");
+  // Other laps drawn in grey behind A and B: the fastest laps without a crash, or the rest
+  // of A's session; laps the user excluded never show
+  const others=(T.also==="best"?allLaps().filter(l=>l.s.venue===T.venue&&!l.crash).sort((x,y)=>x.time-y.time)
+    :T.also==="session"?allLaps().filter(l=>l.s.event===A.s.event):[]).filter(l=>!EXCLUDED.has(l.id));
+  T.ghosts=others.filter(l=>l!==A&&l!==B).slice(0,T.also==="best"?5:99).map(l=>resample(l,len));
   buildCharts();
   $("teleFind").innerHTML=`<span class="la">${esc(lapName(A))}</span>`+(B?` – <span class="lb">${esc(lapName(B))}</span>`:"");
   renderStats(A,B,ra,rb);renderSectors(A,len);renderZoomBar();setView(T.view);
@@ -968,8 +974,16 @@ function drawPanel(p){
   const sa=p.delta?null:seriesOf(p,ra),sb=p.delta?null:seriesOf(p,rb);
   const series=p.delta?(T.delta?[{v:T.delta,c:"var(--ink)"}]:[]):[...(sb?[{v:sb,c:"var(--b)"}]:[]),...(sa?[{v:sa,c:"var(--a)"}]:[])];
   if(!series.length){svg.innerHTML="";return}
+  // Grey context laps: their own channel, or on the delta chart their gap to lap A
+  const ghosts=(T.ghosts||[]).map(r=>{
+    if(!p.delta)return seriesOf(p,r);
+    // When zoomed each gap restarts from zero at the start of the view, like the A/B delta
+    const d=Float64Array.from(ra.t,(t,i)=>r.t[i]-t),sh=base?d[g0]-base:0;
+    return sh?d.map(v=>v-sh):d;
+  }).filter(Boolean);
   let lo=p.min??Infinity,hi=p.max??-Infinity;
-  series.forEach(s=>{for(let i=g0;i<=g1;i++){const v=s.v[i]-base;if(p.min==null)lo=Math.min(lo,v);if(p.max==null)hi=Math.max(hi,v)}});
+  // The delta scale follows A and B only, so a slow context lap cannot flatten it
+  (p.delta?series:[...series,...ghosts.map(v=>({v}))]).forEach(s=>{for(let i=g0;i<=g1;i++){const v=s.v[i]-base;if(p.min==null)lo=Math.min(lo,v);if(p.max==null)hi=Math.max(hi,v)}});
   if(p.delta){const m=Math.max(Math.abs(lo),Math.abs(hi),.05);lo=-m;hi=m}
   if(hi-lo<1e-6)hi=lo+1;
   const pad=(hi-lo)*.06;if(p.min==null&&!p.delta)lo-=pad;if(p.max==null&&!p.delta)hi+=pad;
@@ -1009,7 +1023,8 @@ function drawPanel(p){
   }
   // Kept for the cursor: where each series sits on this chart
   p.view={X,Y,base,series,W,H};
-  svg.innerHTML=offBands+g+ticks+zero+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
+  const ghostPaths=ghosts.map(v=>`<path d="${path(v)}" fill="none" stroke="#7d8590" stroke-width="1" opacity=".75"/>`).join("");
+  svg.innerHTML=offBands+g+ticks+zero+ghostPaths+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
     +`<text x="${ML+6}" y="16" class="pl">${p.label}${p.delta&&zoomed()?" · from start of view":""}</text>`+xl
     +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
     +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`
@@ -1340,6 +1355,7 @@ $("zoomSec").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||!T.ra)retur
   if(T.zoomSec===k){T.zoomSec=null;setView(null);return}
   T.zoomSec=k;setView([Math.round(T.fr[k]*(n-1)),Math.round(T.fr[k+1]*(n-1))])};
 $("swapAB").onclick=()=>{if(T.b!=="none")[T.a,T.b]=[T.b,T.a];render()};
+$("alsoShow").onchange=e=>{T.also=e.target.value;render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
 $("secBody").onclick=e=>{
   const c=e.target.closest("td[data-ov]");if(c){toggleSector(c.dataset.ov,c.dataset.auto==="1");render();return}
