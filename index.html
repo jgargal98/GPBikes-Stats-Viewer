@@ -966,7 +966,7 @@ const ramp=f=>{f=Math.max(0,Math.min(1,f));const x=f*(RAMP.length-1),i=Math.min(
 // count as track. The centre line comes from the plugin's segments when a session has
 // them, otherwise from the average line of the fastest clean laps (an approximation).
 const OFF_COLOUR="#ef4444";
-function centreFromSegments(segs,n){
+function centreFromSegments(segs){
   const rad=Math.PI/180;
   // Point at distance d into a segment, for a heading convention (h) and turn sign (r):
   // the game documents "0 = north" and "negative radius = left" but not the axes' handedness
@@ -979,11 +979,25 @@ function centreFromSegments(segs,n){
   const convs=[{h:1,r:1},{h:1,r:-1},{h:-1,r:1},{h:-1,r:-1}];
   const err=c=>segs.slice(0,-1).reduce((e,g,i)=>{const [x,y]=walk(g,c,g[1]);return e+Math.hypot(x-segs[i+1][4],y-segs[i+1][5])},0);
   const c=convs.reduce((b,x)=>err(x)<err(b)?x:b,convs[0]);
-  const cx=new Float64Array(n),cy=new Float64Array(n);let k=0,d0=0;
-  for(let i=0;i<n;i++){
+  // The whole loop every STEP metres, from the first segment's start
+  const total=segs.reduce((t,g)=>t+g[1],0),N=Math.max(2,Math.floor(total/STEP));
+  const fx=new Float64Array(N),fy=new Float64Array(N);let k=0,d0=0;
+  for(let i=0;i<N;i++){
     const d=i*STEP;while(k<segs.length-1&&d>d0+segs[k][1]){d0+=segs[k][1];k++}
-    [cx[i],cy[i]]=walk(segs[k],c,Math.min(d-d0,segs[k][1]));
+    [fx[i],fy[i]]=walk(segs[k],c,Math.min(d-d0,segs[k][1]));
   }
+  return {fx,fy,N};
+}
+// The game's centre line does not start at the finish line: find the shift that lays it
+// over the laps (ref, indexed by lap distance) and return it indexed the same way
+function alignCentre(full,ref,n){
+  const {fx,fy,N}=full;let best=0,bestE=Infinity;
+  for(let sh=0;sh<N;sh++){
+    let e=0;for(let i=0;i<n;i+=10){const j=(i+sh)%N;e+=Math.hypot(fx[j]-ref.x[i],fy[j]-ref.y[i]);if(e>=bestE)break}
+    if(e<bestE){bestE=e;best=sh}
+  }
+  const cx=new Float64Array(n),cy=new Float64Array(n);
+  for(let i=0;i<n;i++){const j=(i+best)%N;cx[i]=fx[j];cy[i]=fy[j]}
   return {cx,cy};
 }
 function trackModel(venue,len){
@@ -1000,7 +1014,7 @@ function trackModel(venue,len){
   const seg=(T.sessions.find(x=>x.venue===venue&&x.segments)||{}).segments;
   if(seg){
     // Use the game's centre line only if it lies where the laps were ridden
-    const c=centreFromSegments(seg,n);let e=0;for(let i=0;i<n;i++)e+=Math.hypot(c.cx[i]-cx[i],c.cy[i]-cy[i]);
+    const c=alignCentre(centreFromSegments(seg),{x:cx,y:cy},n);let e=0;for(let i=0;i<n;i++)e+=Math.hypot(c.cx[i]-cx[i],c.cy[i]-cy[i]);
     if(e/n<20){cx=c.cx;cy=c.cy;source="game"}
   }
   // Surfaces: the most ridden one is the track, the next the kerbs; 0 means a wheel in the air
