@@ -207,9 +207,9 @@ tr.ideal td{color:var(--dim);font-style:italic}
     </div>
     <div class="ctrls">
       <div class="tabs" role="group" aria-label="View">
-        <button id="tab-track" aria-pressed="true">Track</button>
+        <button id="tab-tele" aria-pressed="true">Telemetry</button>
+        <button id="tab-track" aria-pressed="false">Track</button>
         <button id="tab-duel" aria-pressed="false">Compare bikes</button>
-        <button id="tab-tele" aria-pressed="false">Telemetry</button>
       </div>
       <button class="file" id="loadbtn">Load records.ini<input type="file" id="file" accept=".ini,.txt" aria-label="Load records.ini"></button>
     </div>
@@ -239,6 +239,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
 
   <section class="view" id="v-tele" hidden>
     <div class="tele-top">
+      <label for="teleTrack">Track<select id="teleTrack"></select></label>
       <label for="lapA"><span class="la">Lap A</span><select id="lapA"></select></label>
       <button id="swapAB" aria-label="Swap laps A and B">Swap</button>
       <label for="lapB"><span class="lb">Lap B</span><select id="lapB"></select></label>
@@ -321,7 +322,7 @@ const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){re
 const LIVE = Array.isArray(window.GPB_RECORDS) && window.GPB_RECORDS.length ? window.GPB_RECORDS : null;
 let rows = LIVE || store.get("gpbr_rows") || SAMPLE;
 let overrides = store.get("gpbr_cats") || {};
-const st = {track:null,cat:"All",a:null,b:null,view:"track"};
+const st = {track:null,cat:"All",a:null,b:null,view:"tele"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = id => id.replace(/_/g," ");
@@ -761,11 +762,20 @@ const lapName=l=>l.virtual?`${l.s.vehicle} ideal`:`${l.s.vehicle} L${l.n}`;
 const lapLabel=l=>`${l.s.vehicle} · ${l.s.date} ${l.s.time} · L${l.n} · ${fmt(l.time)}`;
 // Session start as a sortable number (the file stores MM/DD/YY and hh:mm:ss)
 const stamp=s=>{const [m,d,y]=(s.date||"").split("/").map(Number),[h,mi,se]=(s.time||"").split(":").map(Number);return ((((y||0)*100+(m||0))*100+(d||0))*100+(h||0))*10000+(mi||0)*100+(se||0)};
+// Tracks with telemetry, most recently ridden first
+function teleTracks(){
+  const last={};T.sessions.forEach(s=>{const k=stamp({date:s.evDate,time:s.evTime});if(!(s.venue in last)||k>last[s.venue])last[s.venue]=k});
+  return Object.keys(last).sort((a,b)=>last[b]-last[a]);
+}
 function pickDefaults(){
-  // Start from the latest session's track, best clean lap first
-  const latest=T.sessions.reduce((m,s)=>!m||stamp(s)>stamp(m)?s:m,null);
-  const laps=allLaps().filter(l=>!latest||l.s.venue===latest.venue).sort((x,y)=>(x.short-y.short)||x.time-y.time);
-  if(!lapById(T.a))T.a=laps[0]?laps[0].id:null;
+  // Start from the latest session's track; laps A and B always come from the selected track
+  const tr=teleTracks();if(!tr.includes(T.venue))T.venue=tr[0];
+  // Best lap that counts (no cut, no off-track, not excluded) first
+  const len=trackLength(T.venue),ok=l=>lapCounts(l,len)?0:1;
+  const laps=allLaps().filter(l=>l.s.venue===T.venue).sort((x,y)=>ok(x)-ok(y)||x.time-y.time);
+  const here=id=>{const l=lapById(id);return l&&l.s.venue===T.venue};
+  if(!here(T.a))T.a=laps[0]?laps[0].id:null;
+  if(T.b!=="none"&&!here(T.b))T.b=null;
   const A=lapById(T.a);
   if(T.b!=="none"&&(!lapById(T.b)||T.b===T.a)){
     const same=laps.filter(l=>l.id!==T.a&&A&&l.s.venue===A.s.venue);
@@ -781,23 +791,24 @@ function sessionGroups(){
 }
 const groupLabel=g=>`${g[0].venue} · ${g[0].vehicle} · ${g[0].evDate} ${g[0].evTime}`;
 function fillSel(sel,val,none){
-  sel.innerHTML=(none?`<option value="none"${val==="none"?" selected":""}>No comparison</option>`:"")+sessionGroups().map(g=>`<optgroup label="${esc(groupLabel(g))}">${g.map((s,k)=>
+  sel.innerHTML=(none?`<option value="none"${val==="none"?" selected":""}>No comparison</option>`:"")+sessionGroups().filter(g=>g[0].venue===T.venue).map(g=>`<optgroup label="${esc(groupLabel(g))}">${g.map((s,k)=>
     (k?`<option disabled>── back to the pits ──</option>`:"")+s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.short?" · short":""}</option>`).join("")).join("")}</optgroup>`).join("")
-    +`<optgroup label="Ideal laps">${idealLaps().map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>${esc(l.s.vehicle+" · "+l.s.venue)} · ${fmt(l.time)}</option>`).join("")}</optgroup>`;
+    +`<optgroup label="Ideal laps">${idealLaps().filter(l=>l.s.venue===T.venue).map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>${esc(l.s.vehicle+" · "+l.s.venue)} · ${fmt(l.time)}</option>`).join("")}</optgroup>`;
 }
 function render(){
   const has=T.sessions.some(s=>s.laps.length);
   $("teleEmpty").hidden=has;$("teleBody").hidden=!has;
   $("teleFiles").textContent=T.sessions.length?T.sessions.map(s=>`${s.venue} · ${s.vehicle} · ${s.date} ${s.time} (${s.laps.length} laps, ${s.rate} Hz)`).join("  |  "):"";
   if(!has)return;
-  pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b,true);
+  pickDefaults();
+  $("teleTrack").innerHTML=teleTracks().map(v=>`<option${v===T.venue?" selected":""}>${esc(v)}</option>`).join("");
+  fillSel($("lapA"),T.a);fillSel($("lapB"),T.b,true);
   const A=lapById(T.a),B=lapById(T.b),len=trackLength(A.s.venue);
   T.len=len;
   // Official sectors when the plugin recorded them here; the count selector only applies otherwise
   T.fr=sectorFr(A.s.venue);
   $("nSec").closest("label").hidden=!!officialSplits(A.s.venue);
-  if(B&&A.s.venue!==B.s.venue)$("teleWarn").textContent="These laps are on different tracks: the comparison will not make sense.";
-  else $("teleWarn").textContent="";
+  $("teleWarn").textContent="";
   const ra=resample(A,len),rb=B?resample(B,len):null;
   T.ra=ra;T.rb=rb;
   T.delta=rb?Float64Array.from(ra.t,(t,i)=>rb.t[i]-t):null;
@@ -1294,6 +1305,8 @@ async function addFiles(files){
 $("teleFile").onchange=e=>addFiles([...e.target.files]);
 $("v-tele").addEventListener("dragover",e=>e.preventDefault());
 $("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
+// Another track: start again from its best lap, with the full lap in view
+$("teleTrack").onchange=e=>{T.venue=e.target.value;T.a=T.b=null;T.view=null;T.zoomSec=null;render()};
 $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
 $("charts").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){T.group=b.dataset.g;buildCharts();drawAll()}});
@@ -1358,6 +1371,8 @@ if(Array.isArray(window.GPB_TELEMETRY))window.GPB_TELEMETRY.forEach(f=>{
   else{const s=parseSession(f.name,f.text);if(s)T.sessions.push(s)}
 });
 window.GPBTele={render};
+// Telemetry is the opening view: the main script already drew the page before this one loaded
+if(!$("v-tele").hidden)render();
 }
 </script>
 </body>
