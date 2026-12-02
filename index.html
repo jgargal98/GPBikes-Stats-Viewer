@@ -1083,8 +1083,10 @@ const GROUPS=[
   // Each aid shown by what it does: how much throttle traction control takes away, how much
   // the anti-wheelie takes away, and the rear wheel slip both work around. The ECU bits say
   // which aid is acting, so quickshifter cuts on upshifts do not count as traction control.
-  {id:"elec",label:"Electronics",summary:true,panels:[
+  {id:"elec",label:"Engine & electronics",summary:true,panels:[
     {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0},
+    // The game gives the clutch as 0 = fully engaged, so 100% is the lever fully pulled
+    {id:"cClutch",label:"Clutch % (0 = engaged)",short:"Clutch",key:"clutch",min:0,max:100,f:0},
     {id:"cTc",label:"Throttle taken by traction control %",short:"TC cut",calc:r=>aidCut(r,1),min:0,f:0},
     {id:"cAw",label:"Throttle taken by anti-wheelie %",short:"AW cut",calc:r=>aidCut(r,4),min:0,f:0},
     {id:"cSlip",label:"Rear wheel slip % (+ spinning, − held back by engine braking)",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?Math.max(-50,Math.min(50,(v*3.6-r.speed[i])/r.speed[i]*100)):0):null,f:1}]},
