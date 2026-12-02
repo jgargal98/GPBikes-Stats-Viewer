@@ -270,7 +270,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
+      <p class="note">Every lap on this track, split into the game's own sectors (T1, T2...) when the gpbstats plugin recorded them, otherwise into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -550,7 +550,10 @@ function parseGpbstats(name,events,text){
         anchors.push(start);
         splits.forEach(sp=>{if(sp.t>start[0]&&sp.t<endRaw)anchors.push([sp.t,start[1]+sp.timeMs/1000])});
         anchors.push([endRaw,start[1]+dur]);
-        laps.push({n:e.lap,start,end:[endRaw,start[1]+dur],time:dur,invalid:!!e.invalid});
+        // Official cumulative split times of this lap, and where on the track they were taken
+        const sps=splits.filter(sp=>sp.t>start[0]&&sp.t<endRaw&&sp.d!=null);
+        laps.push({n:e.lap,start,end:[endRaw,start[1]+dur],time:dur,invalid:!!e.invalid,
+          splits:sps.map(sp=>sp.timeMs/1000),splitD:sps.map(sp=>sp.d)});
         prevEnd=[endRaw,start[1]+dur];
       }else{
         // Untimed lap (e.g. out of the pits): keep the clock as it is from here
@@ -586,7 +589,7 @@ function parseGpbstats(name,events,text){
       const ecus=ev.filter(e=>e.type==="ecu"&&e.run===run.run);
       const at=t=>ecus.filter(e=>e.t<=t).pop()||ecus[0];
       const ecu=ecus.length?{from:at(l.start[0]),to:at(l.end[0])}:null;
-      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,ecu,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,ecu,splits:l.splits,splitD:l.splitD,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
         trap:tr?{kmh:tr.kmh,d:tr.d}:null});
     });
     markShort(s);
@@ -631,15 +634,32 @@ function resample(lap,len){
   }
   lap.rs=out;return out;
 }
-function shortSectors(lap,nS){
-  return [...Array(nS)].map((_,k)=>lap.shortQ?lap.shortQ.some((sq,j)=>sq&&j/4<(k+1)/nS&&(j+1)/4>k/nS):false);
+// Sector boundaries as fractions of the lap, [0, ..., 1]: the game's own splits where the
+// gpbstats plugin recorded them on this track (median position over the laps), otherwise
+// the number of equal parts picked in the sectors selector.
+function officialSplits(venue){
+  const ls=allLaps().filter(l=>l.s.venue===venue&&l.splitD&&l.splitD.length);
+  if(!ls.length)return null;
+  const m=Math.max(...ls.map(l=>l.splitD.length)),full=ls.filter(l=>l.splitD.length===m);
+  return [...Array(m)].map((_,k)=>{const v=full.map(l=>l.splitD[k]).sort((a,b)=>a-b);return v[v.length>>1]});
 }
-function sectorTimes(lap,len,nS){
+function sectorFr(venue){
+  const sp=officialSplits(venue);
+  if(sp){const len=trackLength(venue);return [0,...sp.map(d=>Math.min(.999,d/len)),1]}
+  return [...Array(T.sectors+1)].map((_,k)=>k/T.sectors);
+}
+function shortSectors(lap,fr){
+  return fr.slice(1).map((b,k)=>lap.shortQ?lap.shortQ.some((sq,j)=>sq&&j/4<b&&(j+1)/4>fr[k]):false);
+}
+function sectorTimes(lap,len,fr){
+  const nS=fr.length-1;
+  // Laps timed by the game: its own split times, to the millisecond
+  if(lap.splits&&lap.splits.length===nS-1&&officialSplits(lap.s.venue)){const c=[0,...lap.splits,lap.time];return c.slice(1).map((v,k)=>v-c[k])}
   const r=resample(lap,len),n=r.t.length,out=[];let prev=0;
   for(let k=1;k<=nS;k++){
-    const tk=k===nS?lap.time:r.t[Math.min(n-1,Math.round(k*(n-1)/nS))];
+    const tk=k===nS?lap.time:r.t[Math.min(n-1,Math.round(fr[k]*(n-1)))];
     // A sector the rider skipped part of has no meaningful time
-    const a=(k-1)*len/nS,b=k*len/nS,cut=r.jumps.some(([f,to])=>f<b&&to>a);
+    const a=fr[k-1]*len,b=fr[k]*len,cut=r.jumps.some(([f,to])=>f<b&&to>a);
     out.push(cut?NaN:tk-prev);prev=tk;
   }
   return out;
@@ -649,27 +669,27 @@ function sectorTimes(lap,len,nS){
 const allLaps=()=>T.sessions.flatMap(s=>s.laps);
 // One ideal lap per track and bike, built from that bike's best sector on each slice of the track
 function idealLaps(){
-  const nS=T.sectors,groups={};
+  const groups={};
   allLaps().forEach(l=>{(groups[l.s.venue+"\u0000"+l.s.vehicle]??=[]).push(l)});
   return Object.values(groups).map(ls=>{
-    const len=trackLength(ls[0].s.venue);
-    const st=ls.map(l=>({l,s:sectorTimes(l,len,nS),sh:shortSectors(l,nS)}));
+    const len=trackLength(ls[0].s.venue),fr=sectorFr(ls[0].s.venue),nS=fr.length-1;
+    const st=ls.map(l=>({l,s:sectorTimes(l,len,fr),sh:shortSectors(l,fr)}));
     const src=[...Array(nS)].map((_,k)=>{let b=null;st.forEach(r=>{if(!r.sh[k]&&!isNaN(r.s[k])&&(!b||r.s[k]<b.v))b={l:r.l,v:r.s[k]}});return b});
     if(src.some(x=>!x))return null; // a sector with no clean time leaves no ideal lap
     const s=ls[0].s;
-    return {virtual:true,id:"ideal|"+s.venue+"|"+s.vehicle,n:"ideal",s:{venue:s.venue,vehicle:s.vehicle,date:"",time:""},src,time:src.reduce((x,y)=>x+y.v,0)};
+    return {virtual:true,id:"ideal|"+s.venue+"|"+s.vehicle,n:"ideal",s:{venue:s.venue,vehicle:s.vehicle,date:"",time:""},src,fr,time:src.reduce((x,y)=>x+y.v,0)};
   }).filter(Boolean);
 }
 function resampleIdeal(lap,len){
   if(lap.rs&&lap.rs.len===len)return lap.rs;
-  const nS=lap.src.length,parts=lap.src.map(x=>resample(x.l,len)),n=parts[0].t.length;
+  const nS=lap.src.length,fr=lap.fr,parts=lap.src.map(x=>resample(x.l,len)),n=parts[0].t.length;
   const out={len,t:new Float64Array(n),jumps:[]};
   // Only channels every borrowed lap has (laps from the built-in plugin carry fewer)
   const keys=Object.keys(parts[0]).filter(k=>k!=="t"&&parts.every(r=>r[k] instanceof Float64Array));
   keys.forEach(k=>out[k]=new Float64Array(n));
   let offset=0;
   for(let k=0;k<nS;k++){
-    const a=Math.round(k*(n-1)/nS),b=k===nS-1?n-1:Math.round((k+1)*(n-1)/nS),r=parts[k];
+    const a=Math.round(fr[k]*(n-1)),b=k===nS-1?n-1:Math.round(fr[k+1]*(n-1)),r=parts[k];
     // Shift each borrowed sector so the clock carries on from the previous one
     for(let g=a;g<=b;g++){out.t[g]=offset+r.t[g]-r.t[a];keys.forEach(key=>out[key][g]=r[key][g])}
     offset+=lap.src[k].v;
@@ -704,6 +724,9 @@ function render(){
   pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b,true);
   const A=lapById(T.a),B=lapById(T.b),len=trackLength(A.s.venue);
   T.len=len;
+  // Official sectors when the plugin recorded them here; the count selector only applies otherwise
+  T.fr=sectorFr(A.s.venue);
+  $("nSec").closest("label").hidden=!!officialSplits(A.s.venue);
   if(B&&A.s.venue!==B.s.venue)$("teleWarn").textContent="These laps are on different tracks: the comparison will not make sense.";
   else $("teleWarn").textContent="";
   const ra=resample(A,len),rb=B?resample(B,len):null;
@@ -728,10 +751,10 @@ function renderStats(A,B,ra,rb){
   $("teleStats").innerHTML=cell("Lap time",A.time,B&&B.time,fmt)+cell("Top speed (km/h)",a.vmax,b&&b.vmax,v=>v.toFixed(0))+trapCell+cell("Slowest point (km/h)",a.vmin,b&&b.vmin,v=>v.toFixed(0))+cell("Full throttle",a.full,b&&b.full,v=>v.toFixed(0)+"%");
 }
 function renderSectors(A,len){
-  const nS=T.sectors,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
-  const rows=laps.map(l=>({l,s:sectorTimes(l,len,nS)}));
+  const fr=T.fr,nS=fr.length-1,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
+  const rows=laps.map(l=>({l,s:sectorTimes(l,len,fr)}));
   // Short sectors keep their time on screen but cannot set bests: it is not a real time
-  rows.forEach(r=>r.sh=shortSectors(r.l,nS));
+  rows.forEach(r=>r.sh=shortSectors(r.l,fr));
   const ok=rows.filter(r=>!r.l.short);
   const best=[...Array(nS)].map((_,k)=>Math.min(...rows.filter(r=>!r.sh[k]).map(r=>r.s[k]).filter(v=>!isNaN(v))));
   const bestLap=Math.min(...ok.map(r=>r.l.time));
@@ -744,7 +767,7 @@ function renderSectors(A,len){
   // Laps in the order they were ridden: session start, then lap number
   $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
     <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
-    ${s.map((v,k)=>`<td class="n${shortSectors(l,nS)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
+    ${s.map((v,k)=>`<td class="n${shortSectors(l,fr)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
     +bikes.map(b=>{const o=own[b];return `<tr class="ideal"><td>Ideal lap</td><td>${esc(b)}</td>${o.bs.map(v=>`<td class="n">${isNaN(v)?"—":v.toFixed(3)}</td>`).join("")}<td class="n">${isNaN(o.ideal)?"—":fmt(o.ideal)}</td><td class="n">${isNaN(o.ideal)?"":"−"+(o.lap-o.ideal).toFixed(3)}</td><td>${isNaN(o.ideal)?"":`<button class="pickbtn" data-ta="${esc("ideal|"+A.s.venue+"|"+b)}">A</button> <button class="pickbtn" data-tb="${esc("ideal|"+A.s.venue+"|"+b)}">B</button>`}</td></tr>`}).join("");
@@ -861,7 +884,7 @@ function drawPanel(p){
   const path=v=>{let d="";for(let i=g0;i<=g1;i+=stride){const x=X(i).toFixed(1),y=Y(v[i]-base).toFixed(1);d+=(i>g0?(p.step?`H${x}V${y}`:`L${x},${y}`):`M${x},${y}`)}return d};
   const n=ra.t.length;
   // Sector boundaries and grid
-  let g="";for(let k=1;k<T.sectors;k++){const gi=k*(n-1)/T.sectors;if(gi<=g0||gi>=g1)continue;const x=X(gi).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="sb"/>`}
+  let g="";for(let k=1;k<T.fr.length-1;k++){const gi=T.fr[k]*(n-1);if(gi<=g0||gi>=g1)continue;const x=X(gi).toFixed(1);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="sb"/>`}
   const ticks=[lo,(lo+hi)/2,hi].map(v=>`<text x="${ML-6}" y="${Y(v)+4}" class="ax" text-anchor="end">${Math.abs(v)<10&&v%1?v.toFixed(p.delta?2:1):Math.round(v)}</text><line x1="${ML}" x2="${W-MR}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/>`).join("");
   const zero=p.delta?`<line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>`:"";
   // Distance axis under the last chart: km on the full lap, metres when zoomed
@@ -895,7 +918,7 @@ function setView(range){
   document.querySelectorAll("#zoomSec button").forEach(btn=>btn.setAttribute("aria-pressed",z&&+btn.dataset.s===T.zoomSec));
 }
 function renderZoomBar(){
-  $("zoomSec").innerHTML=[...Array(T.sectors)].map((_,k)=>`<button data-s="${k}" aria-pressed="false">S${k+1}</button>`).join("");
+  $("zoomSec").innerHTML=[...Array(T.fr.length-1)].map((_,k)=>`<button data-s="${k}" aria-pressed="false">S${k+1}</button>`).join("");
 }
 // Braking zones: where the front brake comes on and where the throttle opens again
 function brakeZones(r){
@@ -985,7 +1008,7 @@ function drawMap(){
     if(lapSel!=="b")out+=label(T.ra,"var(--a)",1);
     if(T.rb&&lapSel!=="a")out+=label(T.rb,"var(--b)",-1);
   }
-  if(mode!=="brake"&&mode!=="gear")for(let k=0;k<T.sectors;k++){const [sx,sy]=P(Math.round(k*(n-1)/T.sectors));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
+  if(mode!=="brake"&&mode!=="gear")for(let k=0;k<T.fr.length-1;k++){const [sx,sy]=P(Math.round(T.fr[k]*(n-1)));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
   // Speed trap as a bar across the track, and each lap's top-speed point on its side of the line
   const ti=trapIndex(lapById(T.a).s.venue);
   if(ti!=null&&(!zoomed()||(ti>=v0&&ti<=v1))){const [px,py]=P(ti),[nx,ny]=N(ti);
@@ -1071,7 +1094,7 @@ $("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(!r)return;
 $("zoomReset").onclick=()=>{T.zoomSec=null;setView(null)};
 $("zoomSec").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||!T.ra)return;const k=+b.dataset.s,n=T.ra.t.length;
   if(T.zoomSec===k){T.zoomSec=null;setView(null);return}
-  T.zoomSec=k;setView([Math.round(k*(n-1)/T.sectors),Math.round((k+1)*(n-1)/T.sectors)])};
+  T.zoomSec=k;setView([Math.round(T.fr[k]*(n-1)),Math.round(T.fr[k+1]*(n-1))])};
 $("swapAB").onclick=()=>{if(T.b!=="none")[T.a,T.b]=[T.b,T.a];render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
 $("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
