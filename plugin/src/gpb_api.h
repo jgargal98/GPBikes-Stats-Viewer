@@ -49,6 +49,45 @@ typedef struct
 
 typedef struct
 {
+	int m_iRPM;                     /* engine rpm */
+	float m_fEngineTemperature;     /* degrees Celsius */
+	float m_fWaterTemperature;      /* degrees Celsius */
+	int m_iGear;                    /* 0 = Neutral */
+	float m_fFuel;                  /* liters */
+	float m_fSpeedometer;           /* meters/second */
+	float m_fPosX, m_fPosY, m_fPosZ; /* world position of a reference point attached to chassis (not CG). Y is up */
+	float m_fVelocityX, m_fVelocityY, m_fVelocityZ; /* velocity of CG in world coordinates. meters/second */
+	float m_fAccelerationX, m_fAccelerationY, m_fAccelerationZ; /* acceleration of CG local to chassis rotation, in G, averaged over the latest 10 ms */
+	float m_aafRot[3][3];           /* rotation matrix of the chassis. It incorporates lean and wheeling */
+	float m_fYaw, m_fPitch, m_fRoll; /* degrees, -180 to 180 */
+	float m_fYawVelocity, m_fPitchVelocity, m_fRollVelocity; /* degrees / second */
+	float m_fPitchRel, m_fRollRel;  /* angles relative to the ground. degrees */
+	float m_afSuspLength[2];        /* shocks length. meters. 0 = front; 1 = rear */
+	float m_afSuspVelocity[2];      /* shocks velocity. meters/second */
+	int m_iCrashed;                 /* 1 = rider is detached from bike */
+	float m_fSteer;                 /* degrees. Negative = right */
+	float m_fInputThrottle;         /* 0 to 1 */
+	float m_fThrottle;              /* 0 to 1 */
+	float m_fFrontBrake;            /* 0 to 1 */
+	float m_fRearBrake;             /* 0 to 1 */
+	float m_fClutch;                /* 0 to 1. 0 = fully engaged */
+	float m_afWheelSpeed[2];        /* meters/second. 0 = front; 1 = rear */
+	int m_aiWheelMaterial[2];       /* material index. 0 = not in contact */
+	float m_aafTreadTemperature[2][3]; /* degrees Celsius. 0 = left; 1 = middle; 2 = right */
+	float m_afBrakePressure[2];     /* kPa */
+	float m_fSteerTorque;           /* Nm */
+	int m_iPitLimiter;              /* 1 = pit limiter is activated */
+	int m_iECUMode;                 /* 0 = engine mapping; 1 = traction control; 2 = engine braking */
+	char m_szEngineMapping[3];
+	int m_iTractionControl;
+	int m_iEngineBraking;
+	int m_iAntiWheeling;
+	int m_iECUState;                /* bit field. Bit 1 = TC active; bit 2 = engine braking active; bit 3 = antiwheeling active */
+	float m_fRiderLRLean;           /* rider lateral lean. -1 to 1 */
+} SPluginsGPBBikeData_t;
+
+typedef struct
+{
 	int m_iLapNum;  /* lap index */
 	int m_iInvalid;
 	int m_iLapTime; /* milliseconds */

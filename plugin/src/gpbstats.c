@@ -1,9 +1,10 @@
 /*
- * gpbstats: GP Bikes plugin that records official lap and split times.
+ * gpbstats: GP Bikes plugin that records official lap and split times and
+ * telemetry stamped with the game's own on-track clock.
  *
- * Phase 1a: no telemetry yet. Every event (track + bike loaded) gets its own
- * JSON Lines file in <GP Bikes save folder>\gpbstats\, one record per line, so a
- * crash never leaves a half-written document behind. Problems go to
+ * Every event (track + bike loaded) gets two files in <GP Bikes save folder>\gpbstats\:
+ * a JSON Lines file (one record per line, so a crash never leaves a half-written
+ * document behind) and a CSV with telemetry at 50 Hz. Problems go to
  * gpbstats\gpbstats.log.
  *
  * Built freestanding (no C runtime): only kernel32 is imported, so the DLL
@@ -143,24 +144,54 @@ static void put_now(Line *l, int quoted)
 	put(l, 'T'); put_2d(l, st.wHour); put(l, ':'); put_2d(l, st.wMinute); put(l, ':'); put_2d(l, st.wSecond);
 	if (quoted) put(l, '"');
 }
-
 /* --- Files ---------------------------------------------------------------- */
 
 static char g_dir[300];          /* <save path>\gpbstats\ */
 static HANDLE g_log = INVALID_HANDLE_VALUE;
-static HANDLE g_session = INVALID_HANDLE_VALUE;
+static HANDLE g_session = INVALID_HANDLE_VALUE; /* <stamp>.jsonl: events, runs, splits, laps */
+static HANDLE g_csv = INVALID_HANDLE_VALUE;     /* <stamp>.csv: telemetry samples */
+
+/* Telemetry goes through a buffer so the disk is touched every few seconds,
+   not on every sample */
+static char g_buf[65536];
+static int g_buf_n;
+
+/* Session state shared between callbacks */
+static int g_run;           /* 1-based count of times the bike went on track in this event */
+static int g_lap;           /* laps completed in the current run; 0 = out lap */
+static float g_time;        /* latest on-track time, seconds */
+static float g_track_len;   /* centreline length, meters */
+static int g_tele_warned;   /* telemetry size mismatch already logged */
 
 static HANDLE open_append(const char *path)
 {
 	return CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ_WRITE, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
 }
 
-static void write_line(HANDLE h, Line *l)
+static void write_raw(HANDLE h, const char *s, int n)
 {
 	DWORD written;
-	if (h == INVALID_HANDLE_VALUE) return;
+	if (h != INVALID_HANDLE_VALUE && n > 0) WriteFile(h, s, (DWORD)n, &written, 0);
+}
+
+static void write_line(HANDLE h, Line *l)
+{
 	put(l, '\n');
-	WriteFile(h, l->s, (DWORD)l->n, &written, 0);
+	write_raw(h, l->s, l->n);
+}
+
+static void flush_csv(void)
+{
+	write_raw(g_csv, g_buf, g_buf_n);
+	g_buf_n = 0;
+}
+
+static void buffer_csv(Line *l)
+{
+	int i;
+	put(l, '\n');
+	if (g_buf_n + l->n > (int)sizeof g_buf) flush_csv();
+	for (i = 0; i < l->n; i++) g_buf[g_buf_n++] = l->s[i];
 }
 
 static void log_msg(const char *msg)
@@ -199,27 +230,40 @@ static void copy_in(void *dst, int dst_size, const void *src, int src_size)
 
 static void close_session(void)
 {
+	flush_csv();
 	if (g_session != INVALID_HANDLE_VALUE) CloseHandle(g_session);
-	g_session = INVALID_HANDLE_VALUE;
+	if (g_csv != INVALID_HANDLE_VALUE) CloseHandle(g_csv);
+	g_session = g_csv = INVALID_HANDLE_VALUE;
 }
 
-/* One file per event, named after the local time it started */
-static void open_session(void)
+static HANDLE open_in_dir(const char *stamp, int stamp_len, const char *ext)
 {
 	char path[400];
-	SYSTEMTIME st;
-	Line name = {0};
 	int i, n = 0;
+	for (i = 0; g_dir[i] && n < (int)sizeof path - 16; i++) path[n++] = g_dir[i];
+	for (i = 0; i < stamp_len && n < (int)sizeof path - 16; i++) path[n++] = stamp[i];
+	for (i = 0; ext[i]; i++) path[n++] = ext[i];
+	path[n] = 0;
+	return open_append(path);
+}
+
+/* One pair of files per event, named after the local time it started */
+static void open_session(void)
+{
+	SYSTEMTIME st;
+	Line stamp = {0}, header = {0};
 	close_session();
 	GetLocalTime(&st);
-	put_int(&name, st.wYear); put(&name, '-'); put_2d(&name, st.wMonth); put(&name, '-'); put_2d(&name, st.wDay);
-	put(&name, '_'); put_2d(&name, st.wHour); put(&name, '-'); put_2d(&name, st.wMinute); put(&name, '-'); put_2d(&name, st.wSecond);
-	puts_(&name, ".jsonl");
-	for (i = 0; g_dir[i] && n < (int)sizeof path - 1; i++) path[n++] = g_dir[i];
-	for (i = 0; i < name.n && n < (int)sizeof path - 1; i++) path[n++] = name.s[i];
-	path[n] = 0;
-	g_session = open_append(path);
-	if (g_session == INVALID_HANDLE_VALUE) log_msg("could not create the session file");
+	put_int(&stamp, st.wYear); put(&stamp, '-'); put_2d(&stamp, st.wMonth); put(&stamp, '-'); put_2d(&stamp, st.wDay);
+	put(&stamp, '_'); put_2d(&stamp, st.wHour); put(&stamp, '-'); put_2d(&stamp, st.wMinute); put(&stamp, '-'); put_2d(&stamp, st.wSecond);
+	g_session = open_in_dir(stamp.s, stamp.n, ".jsonl");
+	g_csv = open_in_dir(stamp.s, stamp.n, ".csv");
+	if (g_session == INVALID_HANDLE_VALUE || g_csv == INVALID_HANDLE_VALUE) log_msg("could not create the session files");
+	/* Same names and units as GP Bikes' own telemetry CSV, so the viewer can reuse its parser */
+	puts_(&header, "Run,Lap,Time,Distance,PosX,PosY,Speed,Engine,Gear,Throttle,FrontBrake,RearBrake,Steer,LatAcc,LonAcc");
+	write_line(g_csv, &header);
+	g_run = g_lap = 0;
+	g_time = 0;
 }
 
 /* Starts a record: {"type":"<type>","at":"<local time>" */
@@ -229,6 +273,13 @@ static void begin(Line *l, const char *type)
 	put(l, '{');
 	put_key(l, "type"); put(l, '"'); puts_(l, type); put(l, '"');
 	put_key(l, "at"); put_now(l, 1);
+}
+
+/* Adds where the record falls in the telemetry: run and on-track time */
+static void put_where(Line *l)
+{
+	put_key(l, "run"); put_int(l, g_run);
+	put_key(l, "t"); put_float(l, g_time, 3);
 }
 
 static void end(Line *l)
@@ -263,9 +314,8 @@ __declspec(dllexport) int Startup(char *save_path)
 	for (i = 0, sub = "gpbstats.log"; sub[i]; i++) path[n++] = sub[i];
 	path[n] = 0;
 	g_log = open_append(path);
-	log_msg("gpbstats loaded (phase 1a: laps and splits)");
-	/* No RunTelemetry export yet, so the rate does not matter */
-	return GPB_TELEMETRY_10HZ;
+	log_msg("gpbstats loaded (phase 1b: laps, splits, telemetry at 50 Hz)");
+	return GPB_TELEMETRY_50HZ;
 }
 
 __declspec(dllexport) void Shutdown(void)
@@ -283,8 +333,9 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	check_size("EventInit", size, (int)sizeof e);
 	copy_in(&e, (int)sizeof e, data, size);
 	open_session();
+	g_track_len = e.m_fTrackLength;
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.1\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.2\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -316,7 +367,10 @@ __declspec(dllexport) void RunInit(void *data, int size)
 	Line l;
 	check_size("RunInit", size, (int)sizeof s);
 	copy_in(&s, (int)sizeof s, data, size);
+	g_run++;
+	g_lap = 0;
 	begin(&l, "run");
+	put_key(&l, "run"); put_int(&l, g_run);
 	put_key(&l, "session"); put_int(&l, s.m_iSession);
 	put_key(&l, "conditions"); put_int(&l, s.m_iConditions);
 	put_key(&l, "airTemp"); put_float(&l, s.m_fAirTemperature, 1);
@@ -329,8 +383,16 @@ __declspec(dllexport) void RunInit(void *data, int size)
 __declspec(dllexport) void RunDeinit(void)
 {
 	Line l;
+	flush_csv();
 	begin(&l, "runEnd");
+	put_where(&l);
 	end(&l);
+}
+
+/* Pausing is a natural moment to get buffered samples onto disk */
+__declspec(dllexport) void RunStop(void)
+{
+	flush_csv();
 }
 
 __declspec(dllexport) void RunLap(void *data, int size)
@@ -339,7 +401,9 @@ __declspec(dllexport) void RunLap(void *data, int size)
 	Line l;
 	check_size("RunLap", size, (int)sizeof lap);
 	copy_in(&lap, (int)sizeof lap, data, size);
+	g_lap++;
 	begin(&l, "lap");
+	put_where(&l);
 	put_key(&l, "lap"); put_int(&l, lap.m_iLapNum);
 	put_key(&l, "timeMs"); put_int(&l, lap.m_iLapTime);
 	put_key(&l, "invalid"); put_int(&l, lap.m_iInvalid);
@@ -354,8 +418,47 @@ __declspec(dllexport) void RunSplit(void *data, int size)
 	check_size("RunSplit", size, (int)sizeof sp);
 	copy_in(&sp, (int)sizeof sp, data, size);
 	begin(&l, "split");
+	put_where(&l);
 	put_key(&l, "split"); put_int(&l, sp.m_iSplit);
 	put_key(&l, "timeMs"); put_int(&l, sp.m_iSplitTime);
 	put_key(&l, "bestDiffMs"); put_int(&l, sp.m_iBestDiff);
 	end(&l);
+}
+
+static void put_csv_float(Line *l, float f, int decimals)
+{
+	put(l, ',');
+	put_float(l, f, decimals);
+}
+
+/* time: on-track time in seconds, as kept by the game. pos: 0 to 1 along the centreline */
+__declspec(dllexport) void RunTelemetry(void *data, int size, float time, float pos)
+{
+	SPluginsGPBBikeData_t b;
+	Line l;
+	if (size != (int)sizeof b && !g_tele_warned) {
+		check_size("RunTelemetry", size, (int)sizeof b);
+		g_tele_warned = 1;
+	}
+	copy_in(&b, (int)sizeof b, data, size);
+	g_time = time;
+	l.n = 0;
+	put_int(&l, g_run);
+	put(&l, ','); put_int(&l, g_lap);
+	put_csv_float(&l, time, 3);
+	put_csv_float(&l, pos * g_track_len, 2);
+	/* The map is the ground plane: world X and Z (Y is up) */
+	put_csv_float(&l, b.m_fPosX, 2);
+	put_csv_float(&l, b.m_fPosZ, 2);
+	put_csv_float(&l, b.m_fSpeedometer * 3.6f, 2);
+	put(&l, ','); put_int(&l, b.m_iRPM);
+	put(&l, ','); put_int(&l, b.m_iGear);
+	put_csv_float(&l, b.m_fThrottle * 100.0f, 1);
+	/* Brake line pressure, kPa to bar as in the built-in plugin */
+	put_csv_float(&l, b.m_afBrakePressure[0] / 100.0f, 2);
+	put_csv_float(&l, b.m_afBrakePressure[1] / 100.0f, 2);
+	put_csv_float(&l, b.m_fSteer, 2);
+	put_csv_float(&l, b.m_fAccelerationX, 3);
+	put_csv_float(&l, b.m_fAccelerationZ, 3);
+	buffer_csv(&l);
 }

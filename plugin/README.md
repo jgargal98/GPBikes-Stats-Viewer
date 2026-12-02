@@ -5,8 +5,8 @@ official lap and split times straight from the game.
 
 Work in progress, built in small phases:
 
-- **1a (current):** official lap times, invalid flag, splits, event and session info.
-- **1b:** telemetry sampled with the game's real on-track time.
+- **1a:** official lap times, invalid flag, splits, event and session info.
+- **1b (current):** telemetry at 50 Hz stamped with the game's real on-track time.
 
 ## Install
 
@@ -19,6 +19,11 @@ Written to `Documents\PiBoSo\GP Bikes\gpbstats\`:
 
 - `YYYY-MM-DD_hh-mm-ss.jsonl`: one file per event (track and bike loaded), one JSON record per line:
   `event`, `run` (bike goes on track), `split`, `lap` (`timeMs`, `invalid`, `best`), `runEnd`, `eventEnd`.
+  Split, lap and run-end records carry `run` and `t`, the on-track time of the latest telemetry sample,
+  to line them up with the CSV.
+- `YYYY-MM-DD_hh-mm-ss.csv`: telemetry at 50 Hz with the column names and units of the built-in
+  plugin (`Time` s, `Distance` m along the centreline, `Speed` km/h, `Throttle` %, brakes in bar,
+  `Steer` deg, accelerations in G), plus `Run` and `Lap` (laps completed in the run; 0 = out lap).
 - `gpbstats.log`: load/unload messages and any mismatch between the game's data
   structures and the ones the plugin expects.
 
