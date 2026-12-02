@@ -140,6 +140,8 @@ table{font-size:13px}th,td{padding:6px 4px}
 .zoombar button{min-height:32px;font-size:13px;padding:0 10px}
 .zoombar button[aria-pressed=true]{border-color:var(--a);color:var(--a)}
 .zoombar button:disabled{opacity:.4;cursor:default}
+#tMap .secb{stroke:var(--ink);stroke-width:3;stroke-linecap:round}#tMap .secb.sf{stroke-width:4.5}
+#tMap .secl{fill:var(--ink);font:500 12px "IBM Plex Mono",ui-monospace,monospace;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .chart .cv{font:12px "IBM Plex Mono",ui-monospace,monospace;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .chart .selr{fill:var(--ink);opacity:.08}
 .charts{user-select:none}
@@ -164,7 +166,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 td.pb{color:var(--ideal);font-weight:600}
 td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
-.trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
+.trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--dim);stroke-width:2;stroke-dasharray:3 3}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
 td.sh{color:var(--dim);text-decoration:underline dotted #ffb020}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
@@ -1053,9 +1055,11 @@ function drawMap(){
   const tm=trackModel(lapById(T.a).s.venue,T.len),Q=(x,y)=>[ox+(x-x0)*s,H-(oy+(y-y0)*s)];
   let ribbon="";
   if(tm){
-    let d="";for(let i=0;i<n;i+=2){const [px,py]=Q(tm.cx[i],tm.cy[i]);d+=(i?"L":"M")+px.toFixed(1)+","+py.toFixed(1)}
+    const line=(a,b)=>{let d="";for(let i=a;i<=b;i+=2){const [px,py]=Q(tm.cx[i],tm.cy[i]);d+=(i>a?"L":"M")+px.toFixed(1)+","+py.toFixed(1)}const [ex,ey]=Q(tm.cx[b],tm.cy[b]);return d+"L"+ex.toFixed(1)+","+ey.toFixed(1)};
     const w=Math.max(3,2*tm.half*s);
-    ribbon=`<path d="${d}" fill="none" stroke="#323943" stroke-width="${(w+2).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#1c2128" stroke-width="${w.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    // Edge for the whole lap, then the surface in alternating shades so each sector stands out
+    ribbon=`<path d="${line(0,n-1)}" fill="none" stroke="#323943" stroke-width="${(w+2).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`
+      +T.fr.slice(0,-1).map((f,k)=>`<path d="${line(Math.round(f*(n-1)),Math.round(T.fr[k+1]*(n-1)))}" fill="none" stroke="${k%2?"#272e38":"#1c2128"}" stroke-width="${w.toFixed(1)}" stroke-linejoin="round"/>`).join("");
   }
   // Unit normal to the track at i, so A and B marks sit on either side of the line
   const N=i=>{const [ax,ay]=P(i-3),[bx,by]=P(i+3),dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]};
@@ -1074,13 +1078,15 @@ function drawMap(){
       flush()});
   }
   else for(let i=0;i+seg<n;i+=seg){
-    const [ax,ay]=P(i),[bx,by]=P(i+seg);let c="var(--even)",w=4;
+    // Each coloured stretch follows the lap point by point, not a straight chord
+    let pts="";for(let j=i;j<=i+seg;j++){const [px,py]=P(j);pts+=(j>i?"L":"M")+px.toFixed(1)+","+py.toFixed(1)}
+    let c="var(--even)",w=4;
     if(mode==="delta"){const gain=T.delta?T.delta[i+seg]-T.delta[i]:0;c=!T.delta||Math.abs(gain)<.005?"var(--even)":gain>0?"var(--a)":"var(--b)"}
     else if(mode==="speed"&&lapSel==="diff"){const dv=T.ra.speed[i]-T.rb.speed[i];c=Math.abs(dv)<2?"var(--even)":mix(Math.abs(dv)/25,dv>0?"var(--a)":"var(--b)")}
     else if(mode==="speed")c=ramp((show.speed[i]-vlo)/(vhi-vlo||1));
     else {c="#3a414b";w=6}
     const fade=zoomed()&&(i+seg<v0||i>v1)?' opacity=".18"':"";
-    out+=`<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${c}" stroke-width="${zoomed()?w+2:w}" stroke-linecap="round"${fade}/>`;
+    out+=`<path d="${pts}" fill="none" stroke="${c}" stroke-width="${zoomed()?w+2:w}" stroke-linecap="round" stroke-linejoin="round"${fade}/>`;
   }
   if(mode==="brake"){
     const inView=i=>!zoomed()||(i>=v0&&i<=v1);
@@ -1104,7 +1110,17 @@ function drawMap(){
     if(lapSel!=="b")out+=label(T.ra,"var(--a)",1);
     if(T.rb&&lapSel!=="a")out+=label(T.rb,"var(--b)",-1);
   }
-  if(mode!=="brake"&&mode!=="gear")for(let k=0;k<T.fr.length-1;k++){const [sx,sy]=P(Math.round(T.fr[k]*(n-1)));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
+  // Sectors: a bar across the track where each one starts, its name beside its middle
+  const at=i=>tm?Q(tm.cx[i],tm.cy[i]):P(i),halfPx=(tm?tm.half*s:5)+5,inView=i=>!zoomed()||(i>=v0&&i<=v1);
+  const clampX=x=>Math.max(14,Math.min(W-14,x)),clampY=y=>Math.max(14,Math.min(H-6,y));
+  T.fr.slice(0,-1).forEach((f,k)=>{
+    const b=Math.round(f*(n-1)),m=Math.round((f+T.fr[k+1])/2*(n-1));
+    if(inView(b)){const [px,py]=at(b),[nx,ny]=N(b);
+      out+=`<line x1="${(px-nx*halfPx).toFixed(1)}" y1="${(py-ny*halfPx).toFixed(1)}" x2="${(px+nx*halfPx).toFixed(1)}" y2="${(py+ny*halfPx).toFixed(1)}" class="${k?"secb":"secb sf"}"/>`;
+      if(!k)out+=`<text x="${clampX(px+nx*(halfPx+12)).toFixed(1)}" y="${clampY(py+ny*(halfPx+12)+4).toFixed(1)}" class="secl" text-anchor="middle">S/F</text>`}
+    if(inView(m)){const [px,py]=at(m),[nx,ny]=N(m),o=halfPx+16;
+      out+=`<text x="${clampX(px-nx*o).toFixed(1)}" y="${clampY(py-ny*o+4).toFixed(1)}" class="secl" text-anchor="middle">S${k+1}</text>`}
+  });
   // Speed trap as a bar across the track, and each lap's top-speed point on its side of the line
   const ti=trapIndex(lapById(T.a).s.venue);
   if(ti!=null&&(!zoomed()||(ti>=v0&&ti<=v1))){const [px,py]=P(ti),[nx,ny]=N(ti);
@@ -1131,7 +1147,7 @@ function renderMapSide(mode,vlo,vhi,lapSel){
   else if(mode==="gear")leg.innerHTML=`Number = gear engaged at that point (quick sequences show the final gear) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   else leg.innerHTML=`◆ brake on · ○ throttle back on (30%) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   if(mode!=="brake"&&mode!=="gear")leg.innerHTML+=` · ▲ top speed`;
-  if(trapIndex(lapById(T.a).s.venue)!=null)leg.innerHTML+=` · bar: speed trap`;
+  if(trapIndex(lapById(T.a).s.venue)!=null)leg.innerHTML+=` · white bars: sector starts · dashed: speed trap`;
   if(mode!=="brake"){list.hidden=true;list.innerHTML="";return}
   list.hidden=false;
   const pairs=pairZones(T.zonesA,T.zonesB),m=k=>(k*STEP).toFixed(0);
