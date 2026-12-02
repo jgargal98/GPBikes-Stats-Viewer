@@ -167,6 +167,8 @@ td.pb{color:var(--ideal);font-weight:600}
 td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
 .trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--dim);stroke-width:2;stroke-dasharray:3 3}
+tr.excl td{opacity:.45}tr.excl td:last-child{opacity:1}
+.exbtn{min-width:72px}
 .short.off{color:#ef4444;border-color:#ef4444}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
 td.sh{color:var(--dim);text-decoration:underline dotted #ffb020}
@@ -274,7 +276,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into the game's own sectors (T1, T2...) when the gpbstats plugin recorded them, otherwise into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
+      <p class="note">Every lap on this track, split into the game's own sectors (T1, T2...) when the gpbstats plugin recorded them, otherwise into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut; "off" gives the distance ridden with both tyres off the track and kerbs. Those sectors are underlined and do not count for bests or ideal laps, and a lap that went off cannot be the best lap. "Exclude" leaves a whole lap out of bests and ideal laps (remembered in this browser). "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -674,12 +676,30 @@ function sectorTimes(lap,len,fr){
 // --- Rendering -----------------------------------------------------------
 const allLaps=()=>T.sessions.flatMap(s=>s.laps);
 // One ideal lap per track and bike, built from that bike's best sector on each slice of the track
+// Laps the user leaves out of bests and ideal laps, kept in this browser between visits
+const EXCLUDED=new Set((()=>{try{return JSON.parse(localStorage.getItem("gpb.excluded")||"[]")}catch(e){return []}})());
+function setExcluded(id,on){
+  on?EXCLUDED.add(id):EXCLUDED.delete(id);
+  try{localStorage.setItem("gpb.excluded",JSON.stringify([...EXCLUDED]))}catch(e){}
+}
+// Sectors whose time cannot set a best: the lap is excluded, or in that sector the track
+// was cut (short) or both tyres went off track for more than a few metres
+function badSectors(l,len,fr){
+  const ex=EXCLUDED.has(l.id),sh=shortSectors(l,fr),n=fr.length-1;
+  const off=offTrack(resample(l,len),trackModel(l.s.venue,len)),m=off?off.length:0;
+  return [...Array(n)].map((_,k)=>{
+    if(ex||sh[k])return true;if(!off)return false;
+    let c=0;for(let i=Math.round(fr[k]*(m-1));i<Math.round(fr[k+1]*(m-1));i++)c+=off[i];
+    return c*STEP>=STEP*3});
+}
+// Whether a whole lap can be the best lap: as in MotoGP practice, leaving the track cancels it
+const lapCounts=(l,len)=>!l.short&&!EXCLUDED.has(l.id)&&offMetres(l,len)<STEP*3;
 function idealLaps(){
   const groups={};
   allLaps().forEach(l=>{(groups[l.s.venue+"\u0000"+l.s.vehicle]??=[]).push(l)});
   return Object.values(groups).map(ls=>{
     const len=trackLength(ls[0].s.venue),fr=sectorFr(ls[0].s.venue),nS=fr.length-1;
-    const st=ls.map(l=>({l,s:sectorTimes(l,len,fr),sh:shortSectors(l,fr)}));
+    const st=ls.map(l=>({l,s:sectorTimes(l,len,fr),sh:badSectors(l,len,fr)}));
     const src=[...Array(nS)].map((_,k)=>{let b=null;st.forEach(r=>{if(!r.sh[k]&&!isNaN(r.s[k])&&(!b||r.s[k]<b.v))b={l:r.l,v:r.s[k]}});return b});
     if(src.some(x=>!x))return null; // a sector with no clean time leaves no ideal lap
     const s=ls[0].s;
@@ -759,23 +779,23 @@ function renderStats(A,B,ra,rb){
 function renderSectors(A,len){
   const fr=T.fr,nS=fr.length-1,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
   const rows=laps.map(l=>({l,s:sectorTimes(l,len,fr)}));
-  // Short sectors keep their time on screen but cannot set bests: it is not a real time
-  rows.forEach(r=>r.sh=shortSectors(r.l,fr));
-  const ok=rows.filter(r=>!r.l.short);
+  // Cut, off-track and excluded sectors keep their time on screen but cannot set bests
+  rows.forEach(r=>{r.sh=badSectors(r.l,len,fr);r.short=shortSectors(r.l,fr)});
+  const ok=rows.filter(r=>lapCounts(r.l,len));
   const best=[...Array(nS)].map((_,k)=>Math.min(...rows.filter(r=>!r.sh[k]).map(r=>r.s[k]).filter(v=>!isNaN(v))));
   const bestLap=Math.min(...ok.map(r=>r.l.time));
   // Ideal laps only make sense per bike: one row each, from that bike's own best sectors
   const bikes=[...new Set(rows.map(r=>r.l.s.vehicle))];
-  const own=Object.fromEntries(bikes.map(b=>{const rs=rows.filter(r=>r.l.s.vehicle===b),clean=rs.filter(r=>!r.l.short);
+  const own=Object.fromEntries(bikes.map(b=>{const rs=rows.filter(r=>r.l.s.vehicle===b),clean=rs.filter(r=>lapCounts(r.l,len));
     const bs=[...Array(nS)].map((_,k)=>{const v=rs.filter(r=>!r.sh[k]).map(r=>r.s[k]).filter(x=>!isNaN(x));return v.length?Math.min(...v):NaN});
     return [b,{bs,lap:Math.min(...(clean.length?clean:rs).map(r=>r.l.time)),ideal:bs.reduce((x,y)=>x+y,0)}]}));
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
   // Laps in the order they were ridden: session start, then lap number
-  $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
+  $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s,sh,short})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}${EXCLUDED.has(l.id)?" excl":""}">
     <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}${offMetres(l,len)>=STEP*3?` <span class="short off" title="Both tyres off the track and kerbs for this distance">off ${offMetres(l,len).toFixed(0)} m</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
-    ${s.map((v,k)=>`<td class="n${shortSectors(l,fr)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
+    ${s.map((v,k)=>`<td class="n${sh[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':sh[k]?` title="${EXCLUDED.has(l.id)?"Lap excluded":short[k]?"Part of the track was cut":"Both tyres off the track in this sector"}: does not count for bests or the ideal lap"`:""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
-    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
+    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button> <button class="pickbtn exbtn" data-ex="${esc(l.id)}" title="${EXCLUDED.has(l.id)?"Count this lap again":"Leave this lap out of bests and the ideal lap"}">${EXCLUDED.has(l.id)?"Include":"Exclude"}</button></td></tr>`).join("")
     +bikes.map(b=>{const o=own[b];return `<tr class="ideal"><td>Ideal lap</td><td>${esc(b)}</td>${o.bs.map(v=>`<td class="n">${isNaN(v)?"—":v.toFixed(3)}</td>`).join("")}<td class="n">${isNaN(o.ideal)?"—":fmt(o.ideal)}</td><td class="n">${isNaN(o.ideal)?"":"−"+(o.lap-o.ideal).toFixed(3)}</td><td>${isNaN(o.ideal)?"":`<button class="pickbtn" data-ta="${esc("ideal|"+A.s.venue+"|"+b)}">A</button> <button class="pickbtn" data-tb="${esc("ideal|"+A.s.venue+"|"+b)}">B</button>`}</td></tr>`}).join("");
 }
 
@@ -1235,7 +1255,9 @@ $("zoomSec").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||!T.ra)retur
   T.zoomSec=k;setView([Math.round(T.fr[k]*(n-1)),Math.round(T.fr[k+1]*(n-1))])};
 $("swapAB").onclick=()=>{if(T.b!=="none")[T.a,T.b]=[T.b,T.a];render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
-$("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
+$("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.ex){setExcluded(b.dataset.ex,!EXCLUDED.has(b.dataset.ex));render();return}
+  if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
 // Index under the pointer, within the visible range
 const idxAt=(svg,e)=>{const r=svg.getBoundingClientRect(),[g0,g1]=viewRange();const f=(e.clientX-r.left-ML)/(r.width-ML-MR);return f<0||f>1?null:Math.round(g0+f*(g1-g0))};
 let drag=null;
