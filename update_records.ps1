@@ -1,4 +1,5 @@
-# Reads the GP Bikes records.ini and the latest telemetry sessions, writes
+# Reads the GP Bikes records.ini and the latest telemetry sessions (gpbstats plugin
+# and built-in plugin), writes
 # records_data.js and telemetry_data.js next to this script and opens the page.
 # Compatible with Windows PowerShell 5.1.
 
@@ -66,24 +67,51 @@ function ConvertTo-JsonText([string]$s) {
     return '"' + $s.Replace('</', '<\/') + '"'
 }
 
-# The built-in telemetry plugin writes PiBoSo CSV files to the GP Bikes documents folder
-$csvs = Get-ChildItem -Path $gpbDocs -Filter '*.csv' -File -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime -Descending
+function Read-Shared([string]$path, [Text.Encoding]$enc) {
+    # The game may still be writing the current session; open it without locking
+    $fs = New-Object IO.FileStream($path, 'Open', 'Read', 'ReadWrite')
+    $reader = New-Object IO.StreamReader($fs, $enc)
+    try { return $reader.ReadToEnd() } finally { $reader.Close() }
+}
+
+# Sessions from the gpbstats plugin: <stamp>.jsonl (official times) + <stamp>.csv (telemetry)
+$statsDir = Join-Path $gpbDocs 'gpbstats'
+$candidates = New-Object System.Collections.Generic.List[object]
+$runStarts = New-Object System.Collections.Generic.List[datetime]
+foreach ($jsonl in (Get-ChildItem -Path $statsDir -Filter '*.jsonl' -File -ErrorAction SilentlyContinue)) {
+    $csvPath = [IO.Path]::ChangeExtension($jsonl.FullName, '.csv')
+    if (-not (Test-Path $csvPath)) { continue }
+    try { $events = Read-Shared $jsonl.FullName (New-Object Text.UTF8Encoding $false) } catch { continue }
+    # Each run start matches the file name the built-in plugin gives the same run
+    foreach ($m in [regex]::Matches($events, '"type":"run","at":"([0-9T:-]+)"')) {
+        $runStarts.Add([datetime]::ParseExact($m.Groups[1].Value, "yyyy-MM-dd'T'HH:mm:ss", $inv))
+    }
+    $candidates.Add([pscustomobject]@{ Time = $jsonl.LastWriteTime; Size = (Get-Item $csvPath).Length; Name = $jsonl.Name; Events = $events; Csv = $csvPath })
+}
+
+# The built-in telemetry plugin writes PiBoSo CSV files to the GP Bikes documents folder.
+# Runs also recorded by gpbstats are skipped: its times are official.
+foreach ($csv in (Get-ChildItem -Path $gpbDocs -Filter '*.csv' -File -ErrorAction SilentlyContinue)) {
+    $started = [datetime]::MinValue
+    if ([datetime]::TryParseExact($csv.BaseName, 'yyyy-MM-dd_HH-mm-ss', $inv, 'None', [ref]$started) -and
+        ($runStarts | Where-Object { [Math]::Abs(($_ - $started).TotalSeconds) -le 3 })) { continue }
+    $candidates.Add([pscustomobject]@{ Time = $csv.LastWriteTime; Size = $csv.Length; Name = $csv.Name; Events = $null; Csv = $csv.FullName })
+}
+
 $sessions = New-Object System.Collections.Generic.List[string]
 $total = 0
-foreach ($csv in $csvs) {
-    if ($sessions.Count -ge $maxSessions -or ($total + $csv.Length) -gt $maxBytes) { break }
-    try {
-        # The game may still be writing the current session; open it without locking
-        $fs = New-Object IO.FileStream($csv.FullName, 'Open', 'Read', 'ReadWrite')
-        $reader = New-Object IO.StreamReader($fs, [Text.Encoding]::GetEncoding(1252))
-        $text = $reader.ReadToEnd()
-        $reader.Close()
+foreach ($c in ($candidates | Sort-Object Time -Descending)) {
+    if ($sessions.Count -ge $maxSessions -or ($total + $c.Size) -gt $maxBytes) { break }
+    if ($c.Events -ne $null) {
+        try { $text = Read-Shared $c.Csv ([Text.Encoding]::ASCII) } catch { continue }
+        $sessions.Add('{"name":' + (ConvertTo-JsonString $c.Name) + ',"events":' + (ConvertTo-JsonText $c.Events) + ',"text":' + (ConvertTo-JsonText $text) + '}')
     }
-    catch { continue }
-    if (-not $text.StartsWith('"Format","PiBoSo CSV File"')) { continue }
-    $sessions.Add('{"name":' + (ConvertTo-JsonString $csv.Name) + ',"text":' + (ConvertTo-JsonText $text) + '}')
-    $total += $csv.Length
+    else {
+        try { $text = Read-Shared $c.Csv ([Text.Encoding]::GetEncoding(1252)) } catch { continue }
+        if (-not $text.StartsWith('"Format","PiBoSo CSV File"')) { continue }
+        $sessions.Add('{"name":' + (ConvertTo-JsonString $c.Name) + ',"text":' + (ConvertTo-JsonText $text) + '}')
+    }
+    $total += $c.Size
 }
 $tele = "window.GPB_TELEMETRY=[" + ($sessions -join ',') + "];`r`n"
 [IO.File]::WriteAllText($teleOut, $tele, (New-Object Text.UTF8Encoding $false))

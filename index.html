@@ -504,22 +504,105 @@ function parseSession(name,text){
     s.laps.push({s,n:k+1,t0,t1,time:t1-t0,i0:idx(t0),i1:idx(t1)});
   }
   s.laps.forEach(l=>l.id=name+"#"+l.n);
-  // Distance the bike really covered (speed x time) against the track position reached.
-  // A full lap sits near 1 (the racing line is a little shorter than the centreline);
-  // well below it, the track was cut (clock drift is already removed by fixClock).
-  // Checked per quarter of the lap: shorter stretches vary too much with the line taken.
+  markShort(s);
+  return s;
+}
+
+// Distance the bike really covered (speed x time) against the track position reached.
+// A full lap sits near 1 (the racing line is a little shorter than the centreline);
+// well below it, the track was cut (clock drift is already removed by then).
+// Checked per quarter of the lap: shorter stretches vary too much with the line taken.
+function markShort(s){
+  const col=s.col,t=col.Time;
   let top=0;for(let i=0;i<col.Distance.length;i++)top=Math.max(top,col.Distance[i]);
   s.laps.forEach(l=>{
     const run=[0,0,0,0],q=top/4;
     for(let i=l.i0;i<l.i1;i++)run[Math.min(3,Math.floor(col.Distance[i]/q))]+=col.Speed[i]/3.6*(t[i+1]-t[i]);
     l.cover=run.map(v=>v/q);l.shortQ=l.cover.map(c=>c<.96);l.short=l.shortQ.some(Boolean);
   });
-  return s;
+}
+
+// Files from the gpbstats plugin: a JSON Lines log of the event (official lap and
+// split times, each with the on-track time "t" at which it happened) and a CSV with
+// the same columns as the built-in plugin plus Run and Lap. The game's on-track clock
+// can run a little fast (after cutting the track it was seen 0.7% off), so the
+// telemetry time is pinned to the official times at every split and finish line.
+// Returns one session per run (the on-track clock restarts each time the bike goes out).
+function parseGpbstats(name,events,text){
+  const ev=events.split(/\r?\n/).filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);
+  const head=ev.find(e=>e.type==="event");
+  const lines=text.split(/\r?\n/),cols=(lines[0]||"").split(",");
+  if(!head||cols.indexOf("Run")<0||cols.indexOf("Distance")<0)return [];
+  const n=cols.length,rows=[];
+  for(let i=1;i<lines.length;i++){const p=lines[i].split(",");if(p.length===n)rows.push(p.map(Number))}
+  const R=cols.indexOf("Run"),len=head.trackLength;
+  const out=[];
+  ev.filter(e=>e.type==="run").forEach(run=>{
+    const rr=rows.filter(p=>p[R]===run.run);if(rr.length<2)return;
+    const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(rr,p=>p[k]));
+    const raw=col.Time,D=col.Distance;
+    // Finish-line crossing near a raw time: where Distance wraps, interpolated between samples
+    const crossing=near=>{
+      let best=null;
+      for(let i=1;i<raw.length;i++){
+        if(D[i]>=D[i-1]-len/2)continue;
+        const a=len-D[i-1],b=D[i],tc=raw[i-1]+(raw[i]-raw[i-1])*a/Math.max(1e-6,a+b);
+        if(best==null||Math.abs(tc-near)<Math.abs(best-near))best=tc;
+      }
+      return best!=null&&Math.abs(best-near)<2?best:near;
+    };
+    // Anchors (raw on-track time -> true time) from the official timing of each timed lap
+    const anchors=[],laps=[];
+    let splits=[],prevEnd=null; // prevEnd: [raw, true] of the latest finish-line crossing
+    ev.filter(e=>e.run===run.run&&(e.type==="split"||e.type==="lap")).forEach(e=>{
+      if(e.type==="split"){splits.push(e);return}
+      const endRaw=crossing(e.t);
+      if(e.timeMs>0){
+        const dur=e.timeMs/1000;
+        // First timed lap of the run: its start is the crossing one lap earlier
+        const start=prevEnd||(()=>{const r=crossing(endRaw-dur);return [r,r]})();
+        anchors.push(start);
+        splits.forEach(sp=>{if(sp.t>start[0]&&sp.t<endRaw)anchors.push([sp.t,start[1]+sp.timeMs/1000])});
+        anchors.push([endRaw,start[1]+dur]);
+        laps.push({n:e.lap,start,end:[endRaw,start[1]+dur],time:dur,invalid:!!e.invalid});
+        prevEnd=[endRaw,start[1]+dur];
+      }else{
+        // Untimed lap (e.g. out of the pits): keep the clock as it is from here
+        const k=anchors.length?anchors[anchors.length-1]:[endRaw,endRaw];
+        prevEnd=[endRaw,k[1]+(endRaw-k[0])];
+      }
+      splits=[];
+    });
+    // Piecewise-linear map between anchors; plain offset before the first and after the last
+    const A=anchors.filter((a,i)=>i===0||a[0]>anchors[i-1][0]+1e-4);
+    const map=x=>{
+      if(!A.length)return x;
+      if(x<=A[0][0])return x-A[0][0]+A[0][1];
+      for(let k=1;k<A.length;k++)if(x<=A[k][0])return A[k-1][1]+(x-A[k-1][0])*(A[k][1]-A[k-1][1])/(A[k][0]-A[k-1][0]);
+      const z=A[A.length-1];return x-z[0]+z[1];
+    };
+    col.RawTime=raw;col.Time=Float64Array.from(raw,map);
+    const t=col.Time,idx=bt=>{let lo=0,hi=t.length-1;while(lo<hi){const m=(lo+hi)>>1;t[m]<bt?lo=m+1:hi=m}return lo};
+    const at=run.at||"",d=at.slice(0,10).split("-");
+    // Without quotes, as the built-in plugin's CSV reader leaves names, so both group together
+    const plain=x=>(x||"?").replace(/"/g,"");
+    const s={name:name+"#r"+run.run,venue:plain(head.track),vehicle:plain(head.bike),
+      date:d.length===3?`${d[1]}/${d[2]}/${d[0].slice(2)}`:"",time:at.slice(11,19),
+      rate:Math.round((raw.length-1)/Math.max(1e-6,raw[raw.length-1]-raw[0])),col,laps:[],official:true};
+    laps.forEach(l=>{
+      const t0=l.start[1],t1=l.end[1];
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n});
+    });
+    markShort(s);
+    out.push(s);
+  });
+  return out;
 }
 
 // --- Per-lap resampling on track distance --------------------------------
-function trackLength(){
-  const L=[];T.sessions.forEach(s=>s.laps.forEach(l=>{const d=s.col.Distance;let m=0;for(let i=l.i0;i<l.i1;i++)m=Math.max(m,d[i]);L.push(m)}));
+// Median of the distance each lap reaches, among the laps of one track
+function trackLength(venue){
+  const L=[];T.sessions.filter(s=>s.venue===venue).forEach(s=>s.laps.forEach(l=>{const d=s.col.Distance;let m=0;for(let i=l.i0;i<l.i1;i++)m=Math.max(m,d[i]);L.push(m)}));
   L.sort((a,b)=>a-b);return L.length?L[L.length>>1]:0;
 }
 function resample(lap,len){
@@ -570,9 +653,10 @@ function sectorTimes(lap,len,nS){
 const allLaps=()=>T.sessions.flatMap(s=>s.laps);
 // One ideal lap per track and bike, built from that bike's best sector on each slice of the track
 function idealLaps(){
-  const len=trackLength(),nS=T.sectors,groups={};
+  const nS=T.sectors,groups={};
   allLaps().forEach(l=>{(groups[l.s.venue+"\u0000"+l.s.vehicle]??=[]).push(l)});
   return Object.values(groups).map(ls=>{
+    const len=trackLength(ls[0].s.venue);
     const st=ls.map(l=>({l,s:sectorTimes(l,len,nS),sh:shortSectors(l,nS)}));
     const src=[...Array(nS)].map((_,k)=>{let b=null;st.forEach(r=>{if(!r.sh[k]&&!isNaN(r.s[k])&&(!b||r.s[k]<b.v))b={l:r.l,v:r.s[k]}});return b});
     if(src.some(x=>!x))return null; // a sector with no clean time leaves no ideal lap
@@ -621,7 +705,7 @@ function render(){
   $("teleFiles").textContent=T.sessions.length?T.sessions.map(s=>`${s.venue} · ${s.vehicle} · ${s.date} ${s.time} (${s.laps.length} laps, ${s.rate} Hz)`).join("  |  "):"";
   if(!has)return;
   pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b);
-  const A=lapById(T.a),B=lapById(T.b),len=trackLength();
+  const A=lapById(T.a),B=lapById(T.b),len=trackLength(A.s.venue);
   T.len=len;
   if(B&&A.s.venue!==B.s.venue)$("teleWarn").textContent="These laps are on different tracks: the comparison will not make sense.";
   else $("teleWarn").textContent="";
@@ -898,7 +982,11 @@ const ro=new ResizeObserver(()=>{if(!$("v-tele").hidden)drawAll()});
 ro.observe($("charts"));
 
 // Sessions handed over by the launcher script
-if(Array.isArray(window.GPB_TELEMETRY))window.GPB_TELEMETRY.forEach(f=>{const s=parseSession(f.name,f.text);if(s)T.sessions.push(s)});
+// Entries with "events" come from the gpbstats plugin; the rest are built-in plugin CSVs
+if(Array.isArray(window.GPB_TELEMETRY))window.GPB_TELEMETRY.forEach(f=>{
+  if(f.events!=null)T.sessions.push(...parseGpbstats(f.name,f.events,f.text));
+  else{const s=parseSession(f.name,f.text);if(s)T.sessions.push(s)}
+});
 window.GPBTele={render};
 }
 </script>

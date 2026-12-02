@@ -28,6 +28,8 @@ Open `index.html` and use **Load records.ini** to pick the file from your profil
 
 ## Telemetry
 
+The best source is the bundled **gpbstats** plugin (see [plugin/README.md](plugin/README.md)): it records official lap and split times from the game alongside 50 Hz telemetry, and the launcher picks its sessions up from `Documents\PiBoSo\GP Bikes\gpbstats\`. Runs it recorded are not loaded a second time from the built-in plugin's files.
+
 GP Bikes ships a telemetry plugin (`plugins\telemetry64.dlo`) that records every session to `Documents\PiBoSo\GP Bikes\logdata.csv` in PiBoSo CSV format. Out of the box it samples at 10 Hz and overwrites the same file each session.
 
 To keep every session and get finer data, copy [`config/telemetry.ini`](config/telemetry.ini) into the game's `plugins` folder. It sets:
@@ -48,7 +50,7 @@ How the comparison works:
 - Both laps are resampled every 2 m of track distance, so laps from different bikes line up on the same corners.
 - Sectors are equal-length slices of the track. Each bike gets its own ideal lap from its best time in each sector; purple marks the best of any bike, green the best of that bike.
 - Each bike's ideal lap can be picked as lap A or B: it is stitched together from that bike's best sectors, so you can see exactly where a real lap loses time against it.
-- The telemetry plugin's clock drifts from game time by a few percent during a session, which made laps look up to 2-3 s faster. The viewer rebuilds real time from the bike's position and speed, so lap and sector times match the game to within about a tenth.
+- The game's on-track clock, which both plugins stamp samples with, can drift from the official timing (seen at 0.7% right after cutting the track, until the next return to the pits). For gpbstats sessions the viewer pins telemetry time to the official split and lap times, so lap times are exact. For built-in plugin files it rebuilds time from the bike's position and speed, which matches the game to within about a tenth.
 - Laps where, in some quarter of the lap, the bike covered clearly less distance than the track (the track was cut) are tagged *short*; their affected sectors are underlined and kept out of bests.
 - Every lap counts. A sector where the track position leaps ahead faster than the bike can move (the rider left the track and rejoined further on) is shown as *cut* and left out of the bests.
 
