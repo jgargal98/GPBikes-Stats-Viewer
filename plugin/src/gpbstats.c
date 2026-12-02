@@ -161,6 +161,12 @@ static int g_run;           /* 1-based count of times the bike went on track in 
 static int g_lap;           /* laps completed in the current run; 0 = out lap */
 static float g_time;        /* latest on-track time, seconds */
 static float g_dist;        /* latest position along the centreline, meters */
+static float g_susp_max[2]; /* shock travel, meters: front, rear */
+
+/* Previous telemetry values, to log changes as events */
+static int g_prev_valid;
+static int g_prev_crashed, g_prev_pitlim, g_prev_tc, g_prev_eb, g_prev_aw;
+static char g_prev_map[3];
 static float g_track_len;   /* centreline length, meters */
 static int g_tele_warned;   /* telemetry size mismatch already logged */
 
@@ -261,7 +267,9 @@ static void open_session(void)
 	g_csv = open_in_dir(stamp.s, stamp.n, ".csv");
 	if (g_session == INVALID_HANDLE_VALUE || g_csv == INVALID_HANDLE_VALUE) log_msg("could not create the session files");
 	/* Same names and units as GP Bikes' own telemetry CSV, so the viewer can reuse its parser */
-	puts_(&header, "Run,Lap,Time,Distance,PosX,PosY,Speed,Engine,Gear,Throttle,FrontBrake,RearBrake,Steer,LatAcc,LonAcc");
+	puts_(&header, "Run,Lap,Time,Distance,PosX,PosY,Speed,Engine,Gear,Throttle,FrontBrake,RearBrake,Steer,LatAcc,LonAcc,"
+	               "InputThrottle,Clutch,Lean,Pitch,PosZ,FrontSusp,RearSusp,FrontWheel,RearWheel,MatF,MatR,"
+	               "CylHeadTemp,WaterTemp,Fuel,TyreFL,TyreFM,TyreFR,TyreRL,TyreRM,TyreRR,TC,EB,AW,ECU,Crashed,PitLim");
 	write_line(g_csv, &header);
 	g_run = g_lap = 0;
 	g_time = 0;
@@ -316,7 +324,7 @@ __declspec(dllexport) int Startup(char *save_path)
 	for (i = 0, sub = "gpbstats.log"; sub[i]; i++) path[n++] = sub[i];
 	path[n] = 0;
 	g_log = open_append(path);
-	log_msg("gpbstats 0.3 loaded (laps, splits, speed trap, telemetry at 50 Hz)");
+	log_msg("gpbstats 0.4 loaded (laps, splits, speed trap, events, telemetry at 50 Hz)");
 	return GPB_TELEMETRY_50HZ;
 }
 
@@ -336,8 +344,10 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	copy_in(&e, (int)sizeof e, data, size);
 	open_session();
 	g_track_len = e.m_fTrackLength;
+	g_susp_max[0] = e.m_afSuspMaxTravel[0];
+	g_susp_max[1] = e.m_afSuspMaxTravel[1];
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.3\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.4\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -350,6 +360,8 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	put_key(&l, "maxRpm"); put_int(&l, e.m_iMaxRPM);
 	put_key(&l, "limiter"); put_int(&l, e.m_iLimiter);
 	put_key(&l, "shiftRpm"); put_int(&l, e.m_iShiftRPM);
+	put_key(&l, "maxFuel"); put_float(&l, e.m_fMaxFuel, 2);
+	put_key(&l, "steerLock"); put_float(&l, e.m_fSteerLock, 1);
 	put_key(&l, "dataSize"); put_int(&l, size);
 	end(&l);
 }
@@ -371,6 +383,7 @@ __declspec(dllexport) void RunInit(void *data, int size)
 	copy_in(&s, (int)sizeof s, data, size);
 	g_run++;
 	g_lap = 0;
+	g_prev_valid = 0; /* a new run starts without "changes" */
 	begin(&l, "run");
 	put_key(&l, "run"); put_int(&l, g_run);
 	put_key(&l, "session"); put_int(&l, s.m_iSession);
@@ -433,6 +446,56 @@ static void put_csv_float(Line *l, float f, int decimals)
 	put_float(l, f, decimals);
 }
 
+static int same_map(const char *a, const char *b)
+{
+	int i;
+	for (i = 0; i < 3; i++) {
+		if (a[i] != b[i]) return 0;
+		if (!a[i]) return 1;
+	}
+	return 1;
+}
+
+/* Writes an event record when something discrete changes between samples:
+   crash, pit limiter, engine map, traction control, engine braking, anti-wheeling */
+static void log_changes(const SPluginsGPBBikeData_t *b)
+{
+	Line l;
+	if (g_prev_valid) {
+		if (b->m_iCrashed != g_prev_crashed) {
+			begin(&l, b->m_iCrashed ? "crash" : "crashEnd");
+			put_where(&l);
+			end(&l);
+		}
+		if (b->m_iPitLimiter != g_prev_pitlim) {
+			begin(&l, "pitLimiter");
+			put_where(&l);
+			put_key(&l, "on"); put_int(&l, b->m_iPitLimiter);
+			end(&l);
+		}
+	}
+	/* ECU settings are logged once at the start of each run too, as a baseline */
+	if (!g_prev_valid || b->m_iTractionControl != g_prev_tc || b->m_iEngineBraking != g_prev_eb ||
+	    b->m_iAntiWheeling != g_prev_aw || !same_map(b->m_szEngineMapping, g_prev_map)) {
+		begin(&l, "ecu");
+		put_where(&l);
+		put_key(&l, "map"); put_str(&l, b->m_szEngineMapping, 3);
+		put_key(&l, "tc"); put_int(&l, b->m_iTractionControl);
+		put_key(&l, "eb"); put_int(&l, b->m_iEngineBraking);
+		put_key(&l, "aw"); put_int(&l, b->m_iAntiWheeling);
+		end(&l);
+	}
+	g_prev_valid = 1;
+	g_prev_crashed = b->m_iCrashed;
+	g_prev_pitlim = b->m_iPitLimiter;
+	g_prev_tc = b->m_iTractionControl;
+	g_prev_eb = b->m_iEngineBraking;
+	g_prev_aw = b->m_iAntiWheeling;
+	g_prev_map[0] = b->m_szEngineMapping[0];
+	g_prev_map[1] = b->m_szEngineMapping[1];
+	g_prev_map[2] = b->m_szEngineMapping[2];
+}
+
 /* time: on-track time in seconds, as kept by the game. pos: 0 to 1 along the centreline */
 __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float pos)
 {
@@ -463,7 +526,34 @@ __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float 
 	put_csv_float(&l, b.m_fSteer, 2);
 	put_csv_float(&l, b.m_fAccelerationX, 3);
 	put_csv_float(&l, b.m_fAccelerationZ, 3);
+	put_csv_float(&l, b.m_fInputThrottle * 100.0f, 1);
+	put_csv_float(&l, b.m_fClutch * 100.0f, 1);
+	put_csv_float(&l, b.m_fRoll, 2);
+	put_csv_float(&l, b.m_fPitchRel, 2);
+	put_csv_float(&l, b.m_fPosY, 2);
+	/* Shock length as % of its travel, like the built-in plugin */
+	put_csv_float(&l, g_susp_max[0] > 0 ? b.m_afSuspLength[0] / g_susp_max[0] * 100.0f : 0, 1);
+	put_csv_float(&l, g_susp_max[1] > 0 ? b.m_afSuspLength[1] / g_susp_max[1] * 100.0f : 0, 1);
+	put_csv_float(&l, b.m_afWheelSpeed[0], 2);
+	put_csv_float(&l, b.m_afWheelSpeed[1], 2);
+	put(&l, ','); put_int(&l, b.m_aiWheelMaterial[0]);
+	put(&l, ','); put_int(&l, b.m_aiWheelMaterial[1]);
+	put_csv_float(&l, b.m_fEngineTemperature, 1);
+	put_csv_float(&l, b.m_fWaterTemperature, 1);
+	put_csv_float(&l, b.m_fFuel, 2);
+	{
+		int w, k;
+		for (w = 0; w < 2; w++)
+			for (k = 0; k < 3; k++) put_csv_float(&l, b.m_aafTreadTemperature[w][k], 1);
+	}
+	put(&l, ','); put_int(&l, b.m_iTractionControl);
+	put(&l, ','); put_int(&l, b.m_iEngineBraking);
+	put(&l, ','); put_int(&l, b.m_iAntiWheeling);
+	put(&l, ','); put_int(&l, b.m_iECUState);
+	put(&l, ','); put_int(&l, b.m_iCrashed);
+	put(&l, ','); put_int(&l, b.m_iPitLimiter);
 	buffer_csv(&l);
+	log_changes(&b);
 }
 
 /* Riders in the event, so speed records can be told apart by race number */
