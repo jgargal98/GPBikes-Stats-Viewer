@@ -167,6 +167,7 @@ td.pb{color:var(--ideal);font-weight:600}
 td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
 .trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--dim);stroke-width:2;stroke-dasharray:3 3}
+.short.off{color:#ef4444;border-color:#ef4444}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
 td.sh{color:var(--dim);text-decoration:underline dotted #ffb020}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
@@ -771,7 +772,7 @@ function renderSectors(A,len){
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
   // Laps in the order they were ridden: session start, then lap number
   $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
+    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}${offMetres(l,len)>=STEP*3?` <span class="short off" title="Both tyres off the track and kerbs for this distance">off ${offMetres(l,len).toFixed(0)} m</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
     ${s.map((v,k)=>`<td class="n${shortSectors(l,fr)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
@@ -898,6 +899,18 @@ function drawPanel(p){
     const m0=g0*STEP,m1=g1*STEP,step=niceStep((m1-m0)/(W<520?4:8));
     for(let m=Math.ceil(m0/step)*step;m<=m1;m+=step){const lab=step>=1000?(m/1000)+" km":m>=1000?(m/1000).toFixed(step>=100?1:2)+" km":m+" m";xl+=`<text x="${X(m/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${lab}</text>`}
   }
+  // Speed and delta charts: off-track stretches as red bands, with a strip on top in the
+  // colour of the lap that went off (A above B)
+  let offBands="";
+  if(p.id==="cSpeed"||p.id==="cDelta"){
+    const tm=trackModel(lapById(T.a).s.venue,T.len);
+    [[ra,"var(--a)",0],[rb,"var(--b)",4]].forEach(([r,c,y])=>{
+      const off=r?offTrack(r,tm):null;if(!off)return;
+      for(let i=g0;i<=g1;i++){if(!off[i])continue;let j=i;while(j<g1&&off[j+1])j++;
+        const x=X(i),w=Math.max(2,X(j)-X(i));
+        offBands+=`<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H-18}" fill="${OFF_COLOUR}" opacity=".13"/><rect x="${x.toFixed(1)}" y="${y}" width="${w.toFixed(1)}" height="3" fill="${c}"/>`;i=j}
+    });
+  }
   // Speed chart: the speed trap and each lap's top speed
   let marks="";
   if(p.id==="cSpeed"){
@@ -908,7 +921,7 @@ function drawPanel(p){
   }
   // Kept for the cursor: where each series sits on this chart
   p.view={X,Y,base,series,W,H};
-  svg.innerHTML=g+ticks+zero+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
+  svg.innerHTML=offBands+g+ticks+zero+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
     +`<text x="${ML+6}" y="16" class="pl">${p.label}${p.delta&&zoomed()?" · from start of view":""}</text>`+xl
     +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
     +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`
@@ -1031,6 +1044,12 @@ function trackModel(venue,len){
   off.sort((a,b)=>a-b);
   const half=Math.max(4,Math.min(10,off.length?off[Math.floor(off.length*.97)]:6));
   return T.tm[key]={cx,cy,half,mats,source};
+}
+// Distance a lap spent off track, cached on the lap
+function offMetres(l,len){
+  if(l.offM!=null&&l.offLen===len)return l.offM;
+  const off=offTrack(resample(l,len),trackModel(l.s.venue,len));
+  l.offLen=len;return l.offM=off?off.reduce((t,v)=>t+v,0)*STEP:0;
 }
 // Per resampled point: off track as in MotoGP's rule, both tyres outside the track and
 // kerbs at once. A wheel in the air (0) is neither in nor out, so a wheelie on the grass
