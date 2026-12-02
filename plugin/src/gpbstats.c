@@ -160,6 +160,7 @@ static int g_buf_n;
 static int g_run;           /* 1-based count of times the bike went on track in this event */
 static int g_lap;           /* laps completed in the current run; 0 = out lap */
 static float g_time;        /* latest on-track time, seconds */
+static float g_dist;        /* latest position along the centreline, meters */
 static float g_track_len;   /* centreline length, meters */
 static int g_tele_warned;   /* telemetry size mismatch already logged */
 
@@ -275,11 +276,12 @@ static void begin(Line *l, const char *type)
 	put_key(l, "at"); put_now(l, 1);
 }
 
-/* Adds where the record falls in the telemetry: run and on-track time */
+/* Adds where the record falls in the telemetry: run, on-track time and track position */
 static void put_where(Line *l)
 {
 	put_key(l, "run"); put_int(l, g_run);
 	put_key(l, "t"); put_float(l, g_time, 3);
+	put_key(l, "d"); put_float(l, g_dist, 2);
 }
 
 static void end(Line *l)
@@ -314,7 +316,7 @@ __declspec(dllexport) int Startup(char *save_path)
 	for (i = 0, sub = "gpbstats.log"; sub[i]; i++) path[n++] = sub[i];
 	path[n] = 0;
 	g_log = open_append(path);
-	log_msg("gpbstats loaded (phase 1b: laps, splits, telemetry at 50 Hz)");
+	log_msg("gpbstats 0.3 loaded (laps, splits, speed trap, telemetry at 50 Hz)");
 	return GPB_TELEMETRY_50HZ;
 }
 
@@ -335,7 +337,7 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	open_session();
 	g_track_len = e.m_fTrackLength;
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.2\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.3\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -442,6 +444,7 @@ __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float 
 	}
 	copy_in(&b, (int)sizeof b, data, size);
 	g_time = time;
+	g_dist = pos * g_track_len;
 	l.n = 0;
 	put_int(&l, g_run);
 	put(&l, ','); put_int(&l, g_lap);
@@ -461,4 +464,36 @@ __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float 
 	put_csv_float(&l, b.m_fAccelerationX, 3);
 	put_csv_float(&l, b.m_fAccelerationZ, 3);
 	buffer_csv(&l);
+}
+
+/* Riders in the event, so speed records can be told apart by race number */
+__declspec(dllexport) void RaceAddEntry(void *data, int size)
+{
+	SPluginsGPBRaceAddEntry_t e;
+	Line l;
+	check_size("RaceAddEntry", size, (int)sizeof e);
+	copy_in(&e, (int)sizeof e, data, size);
+	begin(&l, "entry");
+	put_key(&l, "raceNum"); put_int(&l, e.m_iRaceNum);
+	put_key(&l, "name"); put_str(&l, e.m_szName, 100);
+	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
+	put_key(&l, "unactive"); put_int(&l, e.m_iUnactive);
+	end(&l);
+}
+
+/* Speed trap crossed. The game does not say where the trap is: the time and
+   track position of the latest telemetry sample place it */
+__declspec(dllexport) void RaceSpeed(void *data, int size)
+{
+	SPluginsGPBRaceSpeed_t sp;
+	Line l;
+	check_size("RaceSpeed", size, (int)sizeof sp);
+	copy_in(&sp, (int)sizeof sp, data, size);
+	begin(&l, "speed");
+	put_where(&l);
+	put_key(&l, "raceNum"); put_int(&l, sp.m_iRaceNum);
+	put_key(&l, "lap"); put_int(&l, sp.m_iLapNum);
+	put_key(&l, "session"); put_int(&l, sp.m_iSession);
+	put_key(&l, "kmh"); put_float(&l, sp.m_fSpeed * 3.6f, 2);
+	end(&l);
 }

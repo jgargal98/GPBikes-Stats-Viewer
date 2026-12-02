@@ -101,4 +101,26 @@ typedef struct
 	int m_iBestDiff;  /* milliseconds. Difference with best lap */
 } SPluginsGPBBikeSplit_t;
 
+/* Race data: sent for every rider in the event, including the player */
+
+typedef struct
+{
+	int m_iRaceNum;              /* unique race number */
+	char m_szName[100];
+	char m_szBikeName[100];
+	char m_szBikeShortName[100];
+	char m_szCategory[100];
+	int m_iUnactive;             /* if set to 1, the rider left the event and the following fields are not set */
+	int m_iNumberOfGears;
+	int m_iMaxRPM;
+} SPluginsGPBRaceAddEntry_t;
+
+typedef struct
+{
+	int m_iSession;  /* testing: 0 = waiting; 1 = in progress. Race: 0 = waiting; 1 = practice; 2 = qualify; 3 = warmup; 4 = race */
+	int m_iRaceNum;  /* race number */
+	int m_iLapNum;   /* lap index */
+	float m_fSpeed;  /* meters/second */
+} SPluginsGPBRaceSpeed_t;
+
 #endif
