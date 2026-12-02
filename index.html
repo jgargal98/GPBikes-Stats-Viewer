@@ -120,7 +120,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 .chart .cur{stroke:var(--ink);stroke-width:1;opacity:.6}
 .mapbox{position:sticky;top:12px;border:1px solid var(--line);background:var(--panel)}
 #tMap{display:block;width:100%;height:clamp(300px,42vh,720px)}
-.h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}.h-lanes{height:clamp(96px,10vh,150px)}
+.h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}
 #tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
 #tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
 #tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
@@ -144,6 +144,10 @@ table{font-size:13px}th,td{padding:6px 4px}
 .charts{user-select:none}
 .ctabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);padding-top:10px}
 .ctabs button{border:0;background:none;min-height:40px;color:var(--dim);border-radius:0;padding:0 14px}
+.ecusum{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 4px}
+.ecusum th,.ecusum td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+.ecusum th{color:var(--dim)}.ecusum .n{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace}
+.ecusum b{font-weight:500}
 .ctabs button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}
 #tMap .zl{fill:var(--ink);font:12px "IBM Plex Mono",monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 .rampbar{display:inline-block;width:70px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf)}
@@ -265,7 +269,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         </div>
       </div>
       <h2 style="margin-top:28px">Sectors</h2>
-      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. Lap times are rebuilt from the bike's position and speed, so drift in the telemetry clock no longer shows up here. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
+      <p class="note">Every lap on this track, split into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut. The affected sectors are underlined and do not count for bests. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
     </div>
   </section>
@@ -577,7 +581,11 @@ function parseGpbstats(name,events,text){
       const t0=l.start[1],t1=l.end[1];
       const tr=traps.find(e=>e.t>l.start[0]&&e.t<=l.end[0]);
       const crash=ev.some(e=>e.type==="crash"&&e.run===run.run&&e.t>l.start[0]&&e.t<=l.end[0]);
-      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
+      // ECU settings in force when the lap started and at its end
+      const ecus=ev.filter(e=>e.type==="ecu"&&e.run===run.run);
+      const at=t=>ecus.filter(e=>e.t<=t).pop()||ecus[0];
+      const ecu=ecus.length?{from:at(l.start[0]),to:at(l.end[0])}:null;
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,ecu,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
         trap:tr?{kmh:tr.kmh,d:tr.d}:null});
     });
     markShort(s);
@@ -678,13 +686,13 @@ function pickDefaults(){
   const laps=allLaps().filter(l=>!latest||l.s.venue===latest.venue).sort((x,y)=>(x.short-y.short)||x.time-y.time);
   if(!lapById(T.a))T.a=laps[0]?laps[0].id:null;
   const A=lapById(T.a);
-  if(!lapById(T.b)||T.b===T.a){
+  if(T.b!=="none"&&(!lapById(T.b)||T.b===T.a)){
     const same=laps.filter(l=>l.id!==T.a&&A&&l.s.venue===A.s.venue);
     T.b=(same.find(l=>l.s.vehicle!==A.s.vehicle)||same[0]||{}).id||null;
   }
 }
-function fillSel(sel,val){
-  sel.innerHTML=T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.short?" · short":""}</option>`).join("")}</optgroup>`).join("")
+function fillSel(sel,val,none){
+  sel.innerHTML=(none?`<option value="none"${val==="none"?" selected":""}>No comparison</option>`:"")+T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.short?" · short":""}</option>`).join("")}</optgroup>`).join("")
     +`<optgroup label="Ideal laps">${idealLaps().map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>${esc(l.s.vehicle+" · "+l.s.venue)} · ${fmt(l.time)}</option>`).join("")}</optgroup>`;
 }
 function render(){
@@ -692,7 +700,7 @@ function render(){
   $("teleEmpty").hidden=has;$("teleBody").hidden=!has;
   $("teleFiles").textContent=T.sessions.length?T.sessions.map(s=>`${s.venue} · ${s.vehicle} · ${s.date} ${s.time} (${s.laps.length} laps, ${s.rate} Hz)`).join("  |  "):"";
   if(!has)return;
-  pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b);
+  pickDefaults();fillSel($("lapA"),T.a);fillSel($("lapB"),T.b,true);
   const A=lapById(T.a),B=lapById(T.b),len=trackLength(A.s.venue);
   T.len=len;
   if(B&&A.s.venue!==B.s.venue)$("teleWarn").textContent="These laps are on different tracks: the comparison will not make sense.";
@@ -755,7 +763,8 @@ const GROUPS=[
     {id:"cThr",label:"Throttle %",short:"Throttle",key:"thr",min:0,max:100,f:0},
     {id:"cBrk",label:"Front brake bar",short:"Brake",key:"fb",min:0,f:1},
     {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0},
-    {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2}]},
+    {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2},
+    {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0}]},
   {id:"rider",label:"Rider & chassis",panels:[
     {id:"cLean",label:"Lean angle °",short:"Lean",key:"lean",f:0},
     {id:"cSteer",label:"Steering °",short:"Steer",key:"steer",f:1},
@@ -764,19 +773,36 @@ const GROUPS=[
     {id:"cFsus",label:"Front suspension % of travel",short:"Front susp",key:"fsusp",f:0},
     {id:"cRsus",label:"Rear suspension % of travel",short:"Rear susp",key:"rsusp",f:0},
     {id:"cPitch",label:"Pitch ° (wheelie / stoppie)",short:"Pitch",key:"pitch",f:1}]},
-  {id:"elec",label:"Electronics",panels:[
-    {id:"cEcu",label:"Aids at work",short:"Aids",lanes:[["TC","TC",1],["EB","Engine brake",2],["AW","Anti-wheelie",4]],key:"ecu",cls:"h-lanes"},
-    {id:"cCut",label:"Throttle cut % (asked − applied)",short:"Cut",calc:r=>r.inthr&&r.thr?Float64Array.from(r.inthr,(v,i)=>Math.max(0,v-r.thr[i])):null,min:0,f:0},
-    {id:"cSlip",label:"Rear wheel slip %",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?(v*3.6-r.speed[i])/r.speed[i]*100:0):null,f:1},
-    {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0},
-    {id:"cClutch",label:"Clutch % (0 = engaged)",short:"Clutch",key:"clutch",min:0,max:100,f:0}]},
-  {id:"tyres",label:"Tyres & engine",panels:[
+  // Slip is clamped to ±50%: a crash sends it far off and would flatten the chart.
+  // Each aid shown by what it does: how much throttle traction control takes away, how much
+  // the anti-wheelie takes away, and the rear wheel slip both work around. The ECU bits say
+  // which aid is acting, so quickshifter cuts on upshifts do not count as traction control.
+  {id:"elec",label:"Electronics",summary:true,panels:[
+    {id:"cTc",label:"Throttle taken by traction control %",short:"TC cut",calc:r=>aidCut(r,1),min:0,f:0},
+    {id:"cAw",label:"Throttle taken by anti-wheelie %",short:"AW cut",calc:r=>aidCut(r,4),min:0,f:0},
+    {id:"cSlip",label:"Rear wheel slip % (+ spinning, − held back by engine braking)",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?Math.max(-50,Math.min(50,(v*3.6-r.speed[i])/r.speed[i]*100)):0):null,f:1}]},
+  {id:"tyres",label:"Tyres & fuel",panels:[
     {id:"cTyreF",label:"Front tyre tread °C (average)",short:"Front tyre",calc:r=>avg3(r,"tfl","tfm","tfr"),f:0},
     {id:"cTyreR",label:"Rear tyre tread °C (average)",short:"Rear tyre",calc:r=>avg3(r,"trl","trm","trr"),f:0},
-    {id:"cEng",label:"Engine °C",short:"Engine",key:"eng",f:0},
-    {id:"cWat",label:"Water °C",short:"Water",key:"wat",f:0},
     {id:"cFuel",label:"Fuel l",short:"Fuel",key:"fuel",f:2}]}
 ];
+// Throttle asked minus applied, only where the given ECU aid bit says that aid is acting
+function aidCut(r,bit){
+  if(!r.inthr||!r.thr||!r.ecu)return null;
+  return Float64Array.from(r.inthr,(v,i)=>r.ecu[i]&bit?Math.max(0,v-r.thr[i]):0);
+}
+// Electronics summary: ECU settings each lap ran with, and how long each aid acted
+function ecuSummary(){
+  const row=(lap,r,cls)=>{
+    if(!lap||!r)return "";
+    const e=lap.ecu,set=e?["map","tc","eb","aw"].map(k=>{const v=e.from[k],w=e.to[k];
+      return `${{map:"Map",tc:"TC",eb:"EB",aw:"AW"}[k]} <b>${esc(String(v))}${w!==v?` → ${esc(String(w))}`:""}</b>`}).join(" · "):"settings not recorded";
+    const secs=bit=>{if(!r.ecu)return "—";let t=0;for(let i=0;i+1<r.t.length;i++)if(r.ecu[i]&bit)t+=r.t[i+1]-r.t[i];return t.toFixed(1)+" s"};
+    return `<tr><td class="${cls}">${esc(lapName(lap))}</td><td>${set}</td><td class="n">${secs(1)}</td><td class="n">${secs(2)}</td><td class="n">${secs(4)}</td></tr>`;
+  };
+  return `<table class="ecusum"><thead><tr><th>Lap</th><th>ECU settings</th><th class="n">TC acting</th><th class="n">Engine brake acting</th><th class="n">Anti-wheelie acting</th></tr></thead><tbody>`
+    +row(lapById(T.a),T.ra,"la")+row(lapById(T.b),T.rb,"lb")+`</tbody></table>`;
+}
 // Series of a panel for one resampled lap, cached on the lap
 function seriesOf(p,r){
   if(!r)return null;
@@ -792,10 +818,13 @@ function buildCharts(){
   const groups=GROUPS.filter(g=>g.panels.some(has));
   if(!groups.some(g=>g.id===T.group))T.group=groups[0]?groups[0].id:null;
   const g=groups.find(x=>x.id===T.group);
-  PANELS=[...FIXED,...(g?g.panels.filter(has):[])];
-  $("charts").innerHTML=FIXED.map(p=>`<svg id="${p.id}" class="chart ${p.cls}"></svg>`).join("")
+  // With a single lap there is no delta to draw
+  const fixed=FIXED.filter(p=>!p.delta||T.rb);
+  PANELS=[...fixed,...(g?g.panels.filter(has):[])];
+  $("charts").innerHTML=fixed.map(p=>`<svg id="${p.id}" class="chart ${p.cls}"></svg>`).join("")
     +`<div class="ctabs" id="chartTabs" role="group" aria-label="Chart group">${groups.map(x=>`<button data-g="${x.id}" aria-pressed="${x.id===T.group}">${x.label}</button>`).join("")}</div>`
-    +PANELS.slice(FIXED.length).map(p=>`<svg id="${p.id}" class="chart ${p.cls||"h-mid"}"></svg>`).join("");
+    +(g&&g.summary?ecuSummary():"")
+    +PANELS.slice(fixed.length).map(p=>`<svg id="${p.id}" class="chart ${p.cls||"h-mid"}"></svg>`).join("");
 }
 const ML=46,MR=10;
 // Visible stretch of the lap as resampled indices [g0, g1]
@@ -813,30 +842,8 @@ function trapIndex(venue){
 }
 // Index of a lap's top speed
 const topIndex=r=>{let m=0;for(let i=1;i<r.speed.length;i++)if(r.speed[i]>r.speed[m])m=i;return m};
-// One lane per ECU aid (bit of the ECU state): where it acts, lap A on top, lap B below
-function drawLanes(p,svg){
-  const W=svg.clientWidth,H=svg.clientHeight,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
-  const X=i=>ML+(i-g0)/span*(W-ML-MR),lh=(H-40)/p.lanes.length;
-  const laps=[[seriesOf(p,T.ra),"var(--a)",0],[seriesOf(p,T.rb),"var(--b)",1]].filter(x=>x[0]);
-  let out="";
-  // Lanes start under the panel title
-  p.lanes.forEach(([abbr,,bit],k)=>{
-    const y0=22+k*lh;
-    out+=`<text x="${ML-6}" y="${(y0+lh/2+4).toFixed(1)}" class="ax" text-anchor="end">${abbr}</text><line x1="${ML}" x2="${W-MR}" y1="${(y0+lh).toFixed(1)}" y2="${(y0+lh).toFixed(1)}" class="gl"/>`;
-    laps.forEach(([v,c,row])=>{
-      const y=y0+2+row*(lh-4)/2,h=(lh-4)/2-1;
-      // Runs of consecutive samples with the bit set become one bar
-      for(let i=g0;i<=g1;i++){if(!(v[i]&bit))continue;let j=i;while(j<g1&&(v[j+1]&bit))j++;
-        out+=`<rect x="${X(i).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1.5,X(j)-X(i)).toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"/>`;i=j}
-    });
-  });
-  svg.innerHTML=out+`<text x="${ML+6}" y="16" class="pl">${p.label} (TC traction control · EB engine brake · AW anti-wheelie)</text>`
-    +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
-    +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
-}
 function drawPanel(p){
   const svg=$(p.id);if(!svg||!T.ra)return;
-  if(p.lanes){drawLanes(p,svg);return}
   const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
   // When zoomed, the delta restarts at zero so it shows what is gained or lost inside the stretch
   const base=p.delta&&T.delta&&zoomed()?T.delta[g0]:0;
@@ -926,8 +933,9 @@ const ramp=f=>{f=Math.max(0,Math.min(1,f));const x=f*(RAMP.length-1),i=Math.min(
   return "rgb("+p.map((v,k)=>Math.round(v+(q[k]-v)*t)).join(",")+")"};
 function drawMap(){
   const svg=$("tMap");if(!svg||!T.ra)return;
-  const mode=T.mapMode||"delta";
-  document.querySelectorAll("#mapTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.map===mode));
+  // Delta needs two laps: a single lap shows its speed instead
+  const mode=!T.rb&&(T.mapMode||"delta")==="delta"?"speed":(T.mapMode||"delta");
+  document.querySelectorAll("#mapTabs button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.map===mode);if(b.dataset.map==="delta")b.hidden=!T.rb});
   const lapSel=T.rb?(T.mapLap||"diff"):"a",show=lapSel==="b"?T.rb:T.ra;
   $("mapLap").hidden=!(mode==="speed"||mode==="gear")||!T.rb;
   document.querySelectorAll("#mapLap button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lap===lapSel));
@@ -1011,14 +1019,12 @@ function renderMapSide(mode,vlo,vhi,lapSel){
 function drawAll(){PANELS.forEach(drawPanel);drawMap();setCursor(T.cursor)}
 function setCursor(i){
   T.cursor=i;const n=T.ra?T.ra.t.length:0;
-  if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read both laps at that spot.";return}
+  if(i==null||!n){$("teleRead").innerHTML="Point at a chart to read the values at that spot.";return}
   PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const [g0,g1]=viewRange(),x=i<g0||i>g1?-9:ML+(i-g0)/Math.max(1,g1-g0)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
   const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
   const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
   // Values at the cursor for every chart on screen
-  const val=(p,r)=>{const sr=seriesOf(p,r);if(!sr)return "—";
-    if(p.lanes)return p.lanes.filter(l=>sr[i]&l[2]).map(l=>l[0]).join("+")||"none";
-    return sr[i].toFixed(p.f)};
+  const val=(p,r)=>{const sr=seriesOf(p,r);return sr?sr[i].toFixed(p.f):"—"};
   $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
     +PANELS.filter(p=>!p.delta).map(p=>`<span>${p.short} <i class="la">${val(p,a)}</i>${b?` <i class="lb">${val(p,b)}</i>`:""}</span>`).join("")
     +(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
@@ -1048,7 +1054,7 @@ $("zoomReset").onclick=()=>{T.zoomSec=null;setView(null)};
 $("zoomSec").onclick=e=>{const b=e.target.closest("[data-s]");if(!b||!T.ra)return;const k=+b.dataset.s,n=T.ra.t.length;
   if(T.zoomSec===k){T.zoomSec=null;setView(null);return}
   T.zoomSec=k;setView([Math.round(k*(n-1)/T.sectors),Math.round((k+1)*(n-1)/T.sectors)])};
-$("swapAB").onclick=()=>{[T.a,T.b]=[T.b,T.a];render()};
+$("swapAB").onclick=()=>{if(T.b!=="none")[T.a,T.b]=[T.b,T.a];render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
 $("secBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
 // Index under the pointer, within the visible range
