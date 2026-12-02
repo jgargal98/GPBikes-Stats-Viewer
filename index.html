@@ -169,6 +169,9 @@ td.cut{color:#ffb020}
 .trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--dim);stroke-width:2;stroke-dasharray:3 3}
 td.sect[data-ov]{cursor:pointer}td.sect[data-ov]:hover{background:#1d232b}
 td.ovr{box-shadow:inset 0 -2px #8a939e}
+tr.grprow td{padding:22px 8px 8px;color:var(--ink);font-weight:500;border-bottom:1px solid var(--line)}
+tr.grprow:first-child td{padding-top:8px}
+tr.pitrow td{padding:4px 8px;font-size:12px;color:var(--dim);border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
 tr.excl td{opacity:.45}tr.excl td:last-child{opacity:1}
 .exbtn{min-width:72px}
 .short.off{color:#ef4444;border-color:#ef4444}
@@ -490,7 +493,8 @@ function parseSession(name,text){
   // Beacons and samples share the game's clock: both get the same correction
   const beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0).map(gameTime);
   col.RawTime=col.Time;col.Time=Float64Array.from(col.Time,gameTime);
-  const s={name,venue:meta.Venue||"?",vehicle:meta.Vehicle||"?",date:meta.Date||"",time:meta.Time||"",rate:+meta["Sample Rate"]||0,col,laps:[]};
+  const s={name,venue:meta.Venue||"?",vehicle:meta.Vehicle||"?",date:meta.Date||"",time:meta.Time||"",rate:+meta["Sample Rate"]||0,col,laps:[],
+    event:name,run:1,evDate:meta.Date||"",evTime:meta.Time||""};
   const t=col.Time;
   const idx=bt=>{let lo=0,hi=t.length-1;while(lo<hi){const m=(lo+hi)>>1;t[m]<bt?lo=m+1:hi=m}return lo};
   for(let k=0;k+1<beacons.length;k++){
@@ -584,7 +588,10 @@ function parseGpbstats(name,events,text){
     const at=run.at||"",d=at.slice(0,10).split("-");
     // Without quotes, as the built-in plugin's CSV reader leaves names, so both group together
     const plain=x=>(x||"?").replace(/"/g,"");
+    // A run is one exit from the pits; the event (the file) is what the rider calls a session
+    const ea=head.at||at,ed=ea.slice(0,10).split("-");
     const s={name:name+"#r"+run.run,venue:plain(head.track),vehicle:plain(head.bike),
+      event:name,run:run.run,evDate:ed.length===3?`${ed[1]}/${ed[2]}/${ed[0].slice(2)}`:"",evTime:ea.slice(11,19),
       date:d.length===3?`${d[1]}/${d[2]}/${d[0].slice(2)}`:"",time:at.slice(11,19),
       rate:Math.round((raw.length-1)/Math.max(1e-6,raw[raw.length-1]-raw[0])),col,laps:[],official:true,
       segments:(ev.find(e=>e.type==="track")||{}).segments||null};
@@ -757,8 +764,17 @@ function pickDefaults(){
     T.b=(same.find(l=>l.s.vehicle!==A.s.vehicle)||same[0]||{}).id||null;
   }
 }
+// Sessions as the rider sees them: one per track and bike loaded, newest first, holding
+// its runs (exits from the pits) in order
+function sessionGroups(){
+  const by={};T.sessions.forEach(s=>(by[s.event]??=[]).push(s));
+  const evStamp=s=>stamp({date:s.evDate,time:s.evTime});
+  return Object.values(by).map(runs=>runs.sort((a,b)=>a.run-b.run)).sort((a,b)=>evStamp(b[0])-evStamp(a[0]));
+}
+const groupLabel=g=>`${g[0].venue} · ${g[0].vehicle} · ${g[0].evDate} ${g[0].evTime}`;
 function fillSel(sel,val,none){
-  sel.innerHTML=(none?`<option value="none"${val==="none"?" selected":""}>No comparison</option>`:"")+T.sessions.map(s=>`<optgroup label="${esc(s.venue+" · "+s.vehicle+" · "+s.date+" "+s.time)}">${s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.short?" · short":""}</option>`).join("")}</optgroup>`).join("")
+  sel.innerHTML=(none?`<option value="none"${val==="none"?" selected":""}>No comparison</option>`:"")+sessionGroups().map(g=>`<optgroup label="${esc(groupLabel(g))}">${g.map((s,k)=>
+    (k?`<option disabled>── back to the pits ──</option>`:"")+s.laps.map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>L${l.n} · ${fmt(l.time)}${l.short?" · short":""}</option>`).join("")).join("")}</optgroup>`).join("")
     +`<optgroup label="Ideal laps">${idealLaps().map(l=>`<option value="${esc(l.id)}"${l.id===val?" selected":""}>${esc(l.s.vehicle+" · "+l.s.venue)} · ${fmt(l.time)}</option>`).join("")}</optgroup>`;
 }
 function render(){
@@ -810,15 +826,22 @@ function renderSectors(A,len){
     return [b,{bs,lap:Math.min(...(clean.length?clean:rs).map(r=>r.l.time)),ideal:bs.reduce((x,y)=>x+y,0)}]}));
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
   // Laps in the order they were ridden: session start, then lap number
-  $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s,sh,auto,short})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}${EXCLUDED.has(l.id)?" excl":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}${offMetres(l,len)>=STEP*3?` <span class="short off" title="Both tyres off the track and kerbs for this distance">off ${offMetres(l,len).toFixed(0)} m</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
+  // Same order as the lap pickers: newest session first, then runs and laps as ridden,
+  // with a heading per session and a line where the rider went back to the pits
+  const cols=nS+5,order=new Map();sessionGroups().forEach((g,gi)=>g.forEach(x=>order.set(x,gi)));
+  rows.sort((x,y)=>order.get(x.l.s)-order.get(y.l.s)||x.l.s.run-y.l.s.run||x.l.n-y.l.n);
+  let prevS=null;
+  const sep=l=>{const s0=prevS;prevS=l.s;if(s0&&s0.event===l.s.event)return s0.run!==l.s.run?`<tr class="pitrow"><td colspan="${cols}">back to the pits</td></tr>`:"";
+    return `<tr class="grprow"><td colspan="${cols}">${esc(groupLabel(sessionGroups().find(g=>g.includes(l.s))))}</td></tr>`};
+  $("secBody").innerHTML=rows.map(({l,s,sh,auto,short})=>sep(l)+`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}${EXCLUDED.has(l.id)?" excl":""}">
+    <td>L${l.n}${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}${offMetres(l,len)>=STEP*3?` <span class="short off" title="Both tyres off the track and kerbs for this distance">off ${offMetres(l,len).toFixed(0)} m</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
     ${s.map((v,k)=>{const key=ovrKey(l,fr,k),ovr=SECTOR_OVR[key];
       const why=EXCLUDED.has(l.id)?"Lap excluded":ovr==="out"?"Left out by you":short[k]?"Part of the track was cut":"Both tyres off the track in this sector";
       const tip=isNaN(v)?"Track position jumped ahead: part of this sector was cut":sh[k]?`${why}: does not count for bests or the ideal lap. Click to count it`:`${ovr==="in"?"Counted by you although it went off. ":""}Click to leave this sector out of bests and the ideal lap`;
       return `<td class="n sect${sh[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${ovr?" ovr":""}${isNaN(v)?" cut":""}"${EXCLUDED.has(l.id)||isNaN(v)?"":` data-ov="${esc(key)}" data-auto="${auto[k]?1:0}"`} title="${tip}">${isNaN(v)?"cut":v.toFixed(3)}</td>`}).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button> <button class="pickbtn exbtn" data-ex="${esc(l.id)}" title="${EXCLUDED.has(l.id)?"Count this lap again":"Leave this lap out of bests and the ideal lap"}">${EXCLUDED.has(l.id)?"Include":"Exclude"}</button></td></tr>`).join("")
-    +bikes.map(b=>{const o=own[b];return `<tr class="ideal"><td>Ideal lap</td><td>${esc(b)}</td>${o.bs.map(v=>`<td class="n">${isNaN(v)?"—":v.toFixed(3)}</td>`).join("")}<td class="n">${isNaN(o.ideal)?"—":fmt(o.ideal)}</td><td class="n">${isNaN(o.ideal)?"":"−"+(o.lap-o.ideal).toFixed(3)}</td><td>${isNaN(o.ideal)?"":`<button class="pickbtn" data-ta="${esc("ideal|"+A.s.venue+"|"+b)}">A</button> <button class="pickbtn" data-tb="${esc("ideal|"+A.s.venue+"|"+b)}">B</button>`}</td></tr>`}).join("");
+    +`<tr class="grprow"><td colspan="${cols}">Ideal laps</td></tr>`+bikes.map(b=>{const o=own[b];return `<tr class="ideal"><td>Ideal lap</td><td>${esc(b)}</td>${o.bs.map(v=>`<td class="n">${isNaN(v)?"—":v.toFixed(3)}</td>`).join("")}<td class="n">${isNaN(o.ideal)?"—":fmt(o.ideal)}</td><td class="n">${isNaN(o.ideal)?"":"−"+(o.lap-o.ideal).toFixed(3)}</td><td>${isNaN(o.ideal)?"":`<button class="pickbtn" data-ta="${esc("ideal|"+A.s.venue+"|"+b)}">A</button> <button class="pickbtn" data-tb="${esc("ideal|"+A.s.venue+"|"+b)}">B</button>`}</td></tr>`}).join("");
 }
 
 // --- Charts --------------------------------------------------------------
