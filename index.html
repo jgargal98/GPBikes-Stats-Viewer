@@ -469,7 +469,7 @@ const STEP = 2; // metres between resampled points
 const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY",
   inthr:"InputThrottle",clutch:"Clutch",lean:"Lean",pitch:"Pitch",fsusp:"FrontSusp",rsusp:"RearSusp",fw:"FrontWheel",rw:"RearWheel",
   eng:"CylHeadTemp",wat:"WaterTemp",fuel:"Fuel",tfl:"TyreFL",tfm:"TyreFM",tfr:"TyreFR",trl:"TyreRL",trm:"TyreRM",trr:"TyreRR",ecu:"ECU",
-  matf:"MatF",matr:"MatR",fbin:"InputFrontBrake",rbin:"InputRearBrake"};
+  matf:"MatF",matr:"MatR"};
 // Channels that hold states, not measurements: take the nearest sample instead of interpolating
 const STEPPED=new Set(["gear","ecu","matf","matr"]);
 const T = {sessions:[],a:null,b:null,sectors:4,cursor:null,tab:null};
@@ -1069,16 +1069,12 @@ const GROUPS=[
   {id:"riding",label:"Riding",panels:[
     {id:"cThr",label:"Throttle %",short:"Throttle",key:"thr",min:0,max:100,f:0},
     {id:"cBrk",label:"Front brake bar",short:"Brake",key:"fb",min:0,f:1},
-    // How far the rider pulls each lever (gpbstats 1.1 on), to set against the pressure
-    {id:"cBrkIn",label:"Front brake lever %",short:"F lever",key:"fbin",min:0,max:100,f:0},
     {id:"cRbrk",label:"Rear brake bar",short:"Rear brake",key:"rb",min:0,f:1},
-    {id:"cRbrkIn",label:"Rear brake lever %",short:"R lever",key:"rbin",min:0,max:100,f:0},
-    {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0},
-    {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2},
-    {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0}]},
+    {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0}]},
   {id:"rider",label:"Rider & chassis",panels:[
     {id:"cLean",label:"Lean angle °",short:"Lean",key:"lean",f:0},
     {id:"cSteer",label:"Steering °",short:"Steer",key:"steer",f:1},
+    {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2},
     {id:"cLon",label:"Longitudinal G",short:"Lon G",key:"lon",f:2},
     {id:"cFsus",label:"Front suspension % of travel",short:"Front susp",key:"fsusp",f:0},
     {id:"cRsus",label:"Rear suspension % of travel",short:"Rear susp",key:"rsusp",f:0},
@@ -1088,6 +1084,7 @@ const GROUPS=[
   // the anti-wheelie takes away, and the rear wheel slip both work around. The ECU bits say
   // which aid is acting, so quickshifter cuts on upshifts do not count as traction control.
   {id:"elec",label:"Electronics",summary:true,panels:[
+    {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0},
     {id:"cTc",label:"Throttle taken by traction control %",short:"TC cut",calc:r=>aidCut(r,1),min:0,f:0},
     {id:"cAw",label:"Throttle taken by anti-wheelie %",short:"AW cut",calc:r=>aidCut(r,4),min:0,f:0},
     {id:"cSlip",label:"Rear wheel slip % (+ spinning, − held back by engine braking)",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?Math.max(-50,Math.min(50,(v*3.6-r.speed[i])/r.speed[i]*100)):0):null,f:1}]},
