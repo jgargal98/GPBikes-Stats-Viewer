@@ -1032,11 +1032,13 @@ function trackModel(venue,len){
   const half=Math.max(4,Math.min(10,off.length?off[Math.floor(off.length*.97)]:6));
   return T.tm[key]={cx,cy,half,mats,source};
 }
-// Per resampled point: is either wheel on a surface that is neither track nor kerb?
+// Per resampled point: off track as in MotoGP's rule, both tyres outside the track and
+// kerbs at once. A wheel in the air (0) is neither in nor out, so a wheelie on the grass
+// still counts and one wheel on the kerb keeps the bike on track.
 function offTrack(r,tm){
   if(!tm||!tm.mats||!r.matr)return null;
-  const ok=m=>m===0||m===tm.mats.main||m===tm.mats.kerb;
-  return Uint8Array.from(r.matr,(m,i)=>ok(m)&&ok(r.matf[i])?0:1);
+  const on=m=>m===tm.mats.main||m===tm.mats.kerb;
+  return Uint8Array.from(r.matr,(m,i)=>{const f=r.matf[i];return !on(m)&&!on(f)&&(m!==0||f!==0)?1:0});
 }
 function drawMap(){
   const svg=$("tMap");if(!svg||!T.ra)return;
@@ -1138,7 +1140,7 @@ function renderMapSide(mode,vlo,vhi,lapSel){
   const leg=$("mapLegend"),list=$("zoneList");
   if(mode==="delta")leg.innerHTML=`<span class="la">■</span> A gains time · <span class="lb">■</span> B gains time · grey: even`;
   else if(mode==="line"){const tm=trackModel(lapById(T.a).s.venue,T.len);
-    leg.innerHTML=`<span class="la">━</span> lap A${T.rb?` · <span class="lb">━</span> lap B`:""} · <span style="color:${OFF_COLOUR}">━</span> off track`
+    leg.innerHTML=`<span class="la">━</span> lap A${T.rb?` · <span class="lb">━</span> lap B`:""} · <span style="color:${OFF_COLOUR}">━</span> off track (both tyres off the track and kerbs)`
       +(tm?` · band: track, ${(tm.half*2).toFixed(0)} m wide (estimated)${tm.source==="laps"?" from your fastest laps; sessions recorded with gpbstats 0.5 use the game's real layout":""}`:"")
       +(tm&&!tm.mats?" · surface data needs the gpbstats plugin":"");}
   else if(mode==="speed"&&lapSel==="diff")leg.innerHTML=`Speed: <span class="la">■</span> A faster · <span class="lb">■</span> B faster · grey: within 2 km/h (stronger colour = bigger gap, up to 25 km/h)`;
