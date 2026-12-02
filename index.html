@@ -745,7 +745,8 @@ function renderSectors(A,len){
     const bs=[...Array(nS)].map((_,k)=>{const v=rs.filter(r=>!r.sh[k]).map(r=>r.s[k]).filter(x=>!isNaN(x));return v.length?Math.min(...v):NaN});
     return [b,{bs,lap:Math.min(...(clean.length?clean:rs).map(r=>r.l.time)),ideal:bs.reduce((x,y)=>x+y,0)}]}));
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
-  $("secBody").innerHTML=rows.sort((x,y)=>x.l.time-y.l.time).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
+  // Laps in the order they were ridden: session start, then lap number
+  $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
     <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
     ${s.map((v,k)=>`<td class="n${shortSectors(l,nS)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
