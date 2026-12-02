@@ -181,7 +181,7 @@ tr.grprow:first-child td{padding-top:8px}
 tr.pitrow td{padding:4px 8px;font-size:12px;color:var(--dim);border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
 tr.excl td{opacity:.45}
 td.warn{color:#ffb020}
-#crTbl td{white-space:nowrap} #crTbl td.cause{white-space:normal;min-width:190px}.bzpick{margin:4px 0 10px}tr.excl td:last-child{opacity:1}
+#crTbl td,#bzTbl td{white-space:nowrap}.bzpick{margin:4px 0 10px}tr.excl td:last-child{opacity:1}
 .exbtn{min-width:72px}
 .short.off{color:#ef4444;border-color:#ef4444}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
@@ -296,11 +296,11 @@ tr.ideal td{color:var(--dim);font-style:italic}
       <p class="note">Every lap on this track, split into the game's own sectors (T1, T2...) when the gpbstats plugin recorded them, otherwise into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table; the second ideal does the same with ~100 m slices, an optimistic but precise map of where the time is. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut; "off" gives the distance ridden with both tyres off the track and kerbs. Those sectors are underlined and do not count for bests or ideal laps, and a lap that went off cannot be the best lap. Click a sector time to count it anyway or to leave it out (a grey underline marks your choice); "Exclude" leaves a whole lap out. Both are remembered in this browser. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
       <h2 style="margin-top:28px">Braking zones</h2>
-      <p class="note">Every lap on this track through one braking zone of lap A. Pick a zone to compare where each lap starts braking, how hard and how long it brakes, how far the rear wheel was in the air (stoppie), and how much speed it carries into the apex. "Time" runs from 150 m before lap A's brake point to 50 m after it picks the throttle up again; purple is the quickest. Picking a zone also zooms the charts and map onto it.</p>
+      <p class="note">Every lap on this track through one braking zone of lap A: where it starts braking and how fast, the peak pressure and deceleration, how far the rear wheel was in the air, and the slowest point. "Time" runs from 150 m before lap A's brake point to 50 m after it picks the throttle up again; purple is the quickest. Picking a zone also zooms the charts and map onto it.</p>
       <div class="zsec bzpick" id="bzPick" role="group" aria-label="Braking zone"></div>
       <div class="scroll"><table id="bzTbl"><thead id="bzHead"></thead><tbody id="bzBody"></tbody></table></div>
       <h2 style="margin-top:28px">Crashes</h2>
-      <p class="note">Every crash on this track. The game only calls a crash once the bike is already going down, so "Before the fall" is the bike half a second earlier (speed · lean · front brake · throttle), and the peaks cover the 3 seconds up to the call. Next to each value, in grey, is the median of your laps without a crash at the same place, so the difference is what changed. "Likely cause" is a rule-of-thumb reading of what went clearly beyond those laps, not a verdict: a locked front or more brake while leaned points at the front, rear wheel spin on the throttle at a highside, a longer stoppie or a lower gear than usual at the braking (more engine braking on the rear). "Show" puts the crash lap as A against your best clean lap and zooms onto it.</p>
+      <p class="note">Every crash on this track. The game only calls a crash once the bike is already going down, so speed, gear and throttle are taken half a second earlier, and lean, brake, front lock, rear spin and stoppie are the peaks of the 3 seconds before. Amber marks a value clearly beyond your laps without a crash at the same place; hover any value to see theirs. "Show" puts the crash lap as A against your best clean lap and zooms onto it.</p>
       <div class="scroll"><table id="crTbl"><thead id="crHead"></thead><tbody id="crBody"></tbody></table></div>
     </div>
   </section>
@@ -894,22 +894,30 @@ function renderBraking(A,len){
   if(!(T.bz<zones.length))T.bz=0;
   const z=zones[T.bz],km=i=>(i*STEP/1000).toFixed(2)+" km";
   $("bzPick").innerHTML=zones.map((x,k)=>`<button data-bz="${k}" aria-pressed="${k===T.bz}">${k+1} · ${km(x.start)}</button>`).join("");
-  $("bzHead").innerHTML=`<tr><th>Lap</th><th class="n">Brake on</th><th class="n">At</th><th class="n">Peak</th><th class="n">Max decel</th><th class="n">Rear in air</th><th class="n">Release</th><th class="n">Apex</th><th class="n">Time</th><th class="n">Gap</th><th>Use</th></tr>`;
-  const order=new Map();sessionGroups().forEach((g,gi)=>g.forEach(x=>order.set(x,gi)));
-  const laps=allLaps().filter(l=>l.s.venue===A.s.venue&&!EXCLUDED.has(l.id))
-    .sort((x,y)=>order.get(x.s)-order.get(y.s)||x.s.run-y.s.run||x.n-y.n);
+  $("bzHead").innerHTML=`<tr><th>Lap</th><th class="n">Brake point m</th><th class="n">Entry km/h</th><th class="n">Peak bar</th><th class="n">Decel G</th><th class="n">Stoppie m</th><th class="n">Apex km/h</th><th class="n">Time s</th><th class="n">Gap</th><th></th></tr>`;
+  const laps=allLaps().filter(l=>l.s.venue===A.s.venue&&!EXCLUDED.has(l.id)).sort(bySession());
   const rows=laps.map(l=>({l,b:brakingOf(l,len,z)})).filter(r=>r.b);
-  const best=Math.min(...rows.map(r=>r.b.time)),m=i=>(i*STEP).toFixed(0)+" m";
-  $("bzBody").innerHTML=rows.map(({l,b})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.evTime||"")}</span>${b.fell?` <span class="short" title="The rider fell in this braking zone">crash</span>`:""}</td>
-    <td class="n">${m(b.on)}</td><td class="n">${b.onV.toFixed(0)} km/h</td>
-    <td class="n">${b.peakB.toFixed(1)} bar · ${m(b.peak)}</td>
-    <td class="n">${b.dec==null?"—":b.dec.toFixed(2)+" G"}</td>
-    <td class="n${b.air>=40?" warn":""}">${b.air==null?"—":b.air.toFixed(0)+" m"}</td>
-    <td class="n">${m(b.rel)} <span class="tag">${((b.apex-b.rel)*STEP).toFixed(0)} m before apex</span></td>
-    <td class="n">${b.apexV.toFixed(0)} km/h</td>
+  const best=Math.min(...rows.map(r=>r.b.time)),m=i=>(i*STEP).toFixed(0);
+  $("bzBody").innerHTML=withSessions(rows.map(r=>r.l),10,rows.map(({l,b})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
+    <td>L${l.n}${b.fell?` <span class="short" title="The rider fell in this braking zone">crash</span>`:""}</td>
+    <td class="n">${m(b.on)}</td><td class="n">${b.onV.toFixed(0)}</td><td class="n">${b.peakB.toFixed(1)}</td>
+    <td class="n">${b.dec==null?"—":Math.abs(b.dec).toFixed(2)}</td><td class="n">${b.air==null?"—":b.air.toFixed(0)}</td>
+    <td class="n">${b.apexV.toFixed(0)}</td>
     <td class="n${b.time===best?" pb":""}">${b.time.toFixed(3)}</td><td class="n">${b.time===best?"":"+"+(b.time-best).toFixed(3)}</td>
-    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("");
+    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`));
+}
+// Laps in the order of the lap pickers: newest session first, then runs and laps as ridden
+function bySession(){
+  const order=new Map();sessionGroups().forEach((g,gi)=>g.forEach(s=>order.set(s,gi)));
+  return (x,y)=>order.get(x.s)-order.get(y.s)||x.s.run-y.s.run||x.n-y.n;
+}
+// Table rows with a heading per session and a line where the rider went back to the pits
+function withSessions(laps,cols,html){
+  let prev=null;
+  return html.map((h,k)=>{const l=laps[k],s0=prev;prev=l.s;
+    const sep=s0&&s0.event===l.s.event?(s0.run!==l.s.run?`<tr class="pitrow"><td colspan="${cols}">back to the pits</td></tr>`:"")
+      :s0===l.s?"":`<tr class="grprow"><td colspan="${cols}">${esc(groupLabel(sessionGroups().find(g=>g.includes(l.s))))}</td></tr>`;
+    return sep+h}).join("");
 }
 // --- Crash report --------------------------------------------------------------
 // The game calls a crash late, with the bike already going down, so the snapshot is taken
@@ -948,48 +956,30 @@ function cleanAt(venue,len,x){
   return {speed:med(p=>p.speed),lean:med(p=>p.lean),fb:med(p=>p.fb),thr:med(p=>p.thr),gear:med(p=>p.gear),n:laps.length,
     pk:Object.fromEntries(Object.keys(per[0].pk).map(k=>[k,med(p=>p.pk[k])]))};
 }
-// Rule of thumb: what the crash lap did clearly beyond what the clean laps do at that spot
+// What the crash lap did clearly beyond the clean laps at that spot: those cells are highlighted
 function crashFlags(x,ref){
   const r=ref?ref.pk:{lean:0,fb:0,frontLock:0,rearSpin:0,rearAir:0};
   return {frontLock:x.pk.frontLock<=Math.min(-15,r.frontLock-10),rearSpin:x.pk.rearSpin>=Math.max(15,r.rearSpin+10),
-    rearAir:x.pk.rearAir>=Math.max(20,r.rearAir+30),brakeLean:x.pk.fb>=Math.max(2,r.fb+3)&&x.pk.lean>=30,
+    rearAir:x.pk.rearAir>=Math.max(20,r.rearAir+30),fb:x.pk.fb>=Math.max(2,r.fb+3)&&x.pk.lean>=30,
     lean:!!ref&&x.pk.lean>r.lean+5,speed:!!ref&&ref.speed>0&&x.speed>ref.speed*1.05,
-    // A lower gear than usual brakes the rear harder with the engine
-    gear:!!ref&&x.gear>0&&ref.gear>0&&x.gear<ref.gear?ref.gear:0};
-}
-function crashCause(f){
-  const out=[];
-  if(f.frontLock)out.push("front locked");else if(f.brakeLean)out.push("more brake than usual while leaned");
-  if(f.rearSpin)out.push("rear spin on the throttle");
-  if(f.rearAir)out.push("rear in the air for longer");
-  if(f.lean)out.push("more lean than usual");
-  if(f.speed)out.push("faster than usual");
-  if(f.gear)out.push(`lower gear than usual (usually G${f.gear})`);
-  return out.length?out.join(", "):"nothing unusual: likely past the limit of grip";
+    gear:!!ref&&x.gear>0&&ref.gear>0&&x.gear<ref.gear};
 }
 function renderCrashes(A,len){
-  const order=new Map();sessionGroups().forEach((g,gi)=>g.forEach(x=>order.set(x,gi)));
-  const list=allLaps().filter(l=>l.s.venue===A.s.venue&&l.crashes&&l.crashes.length)
-    .sort((x,y)=>order.get(x.s)-order.get(y.s)||x.s.run-y.s.run||x.n-y.n)
-    .flatMap(l=>l.crashes.map((c,k)=>({l,k,x:crashInfo(l,c)})));
+  const laps=allLaps().filter(l=>l.s.venue===A.s.venue&&l.crashes&&l.crashes.length).sort(bySession());
+  const list=laps.flatMap(l=>l.crashes.map(c=>({l,x:crashInfo(l,c)})));
   if(!list.length){$("crHead").innerHTML="";$("crBody").innerHTML=`<tr><td>No crashes on this track</td></tr>`;return}
-  const fr=T.fr,zones=mainZones(T.ra),M=m=>Math.round(m/STEP),f0=(v,u)=>v==null?"—":v.toFixed(0)+u;
-  // Where: the sector and, when it falls inside one, lap A's braking zone
-  const where=d=>{const sec=fr.findIndex((b,k)=>k>0&&d<=b*len);
-    const z=zones.findIndex(z=>d>=(z.start-M(150))*STEP&&d<=(z.gas>=0?z.gas:z.apex+M(60))*STEP+50);
-    return `${(d/1000).toFixed(2)} km · S${sec<1?fr.length-1:sec}${z>=0?` · zone ${z+1}`:""}`};
-  $("crHead").innerHTML=`<tr><th>Lap</th><th>Where</th><th class="n">Before the fall</th><th class="n">Peak lean</th><th class="n">Peak brake</th><th class="n">Front lock</th><th class="n">Rear spin</th><th class="n">Rear in air</th><th>Likely cause</th><th></th></tr>`;
-  // One line per moment: speed, lean, front brake and throttle
-  const moment=m=>m?`${f0(m.speed," km/h")} · ${f0(m.lean,"°")} · ${m.fb==null?"—":m.fb.toFixed(1)+" bar"} · ${f0(m.thr,"%")}`:"—";
-  $("crBody").innerHTML=list.map(({l,x})=>{const ref=cleanAt(A.s.venue,len,x),fl=crashFlags(x,ref);
-    // Crash lap's peak, with the clean laps' median beside it
-    const pk=(k,v,u,warn)=>`<td class="n${warn?" warn":""}">${v(x.pk[k])}${u}${ref?` <span class="tag">${v(ref.pk[k])}${u}</span>`:""}</td>`,i0=v=>v.toFixed(0),i1=v=>v.toFixed(1);
-    return `<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.evTime||"")}</span></td><td>${where(x.d)}</td>
-    <td class="n">${x.gear?`<span class="tag">G${x.gear}</span> `:""}${moment(x)}${ref?`<br><span class="tag">${moment(ref)}</span>`:""}</td>
-    ${pk("lean",i0,"°",fl.lean)}${pk("fb",i1," bar",fl.brakeLean)}${pk("frontLock",i0,"%",fl.frontLock)}${pk("rearSpin",i0,"%",fl.rearSpin)}${pk("rearAir",i0," m",fl.rearAir)}
-    <td class="cause">${crashCause(fl)}</td>
-    <td><button class="pickbtn" data-cr="${esc(l.id)}" data-d="${x.d}">Show</button></td></tr>`}).join("");
+  const fr=T.fr,sector=d=>{const k=fr.findIndex((b,k)=>k>0&&d<=b*len);return "S"+(k<1?fr.length-1:k)};
+  $("crHead").innerHTML=`<tr><th>Lap</th><th class="n">Km</th><th>Sector</th><th class="n">Speed km/h</th><th class="n">Gear</th><th class="n">Throttle %</th><th class="n">Lean °</th><th class="n">Brake bar</th><th class="n">Front lock %</th><th class="n">Rear spin %</th><th class="n">Stoppie m</th><th></th></tr>`;
+  // One numeric cell; highlighted, with the clean laps' value on hover, when it stands out
+  const cell=(v,f,flag,refV)=>`<td class="n${flag?" warn":""}"${refV!=null?` title="Laps without a crash here: ${f(refV)}"`:""}>${v==null?"—":f(v)}</td>`;
+  const i0=v=>Math.abs(v).toFixed(0),i1=v=>v.toFixed(1);
+  $("crBody").innerHTML=withSessions(list.map(r=>r.l),12,list.map(({l,x})=>{const ref=cleanAt(A.s.venue,len,x),fl=crashFlags(x,ref),rp=ref?ref.pk:{};
+    return `<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}"><td>L${l.n}</td>
+    <td class="n">${(x.d/1000).toFixed(2)}</td><td>${sector(x.d)}</td>
+    ${cell(x.speed,i0,fl.speed,ref&&ref.speed)}${cell(x.gear,i0,fl.gear,ref&&ref.gear)}${cell(x.thr,i0,false,ref&&ref.thr)}
+    ${cell(x.pk.lean,i0,fl.lean,rp.lean)}${cell(x.pk.fb,i1,fl.fb,rp.fb)}${cell(x.pk.frontLock,i0,fl.frontLock,rp.frontLock)}
+    ${cell(x.pk.rearSpin,i0,fl.rearSpin,rp.rearSpin)}${cell(x.pk.rearAir,i0,fl.rearAir,rp.rearAir)}
+    <td><button class="pickbtn" data-cr="${esc(l.id)}" data-d="${x.d}">Show</button></td></tr>`}));
 }
 // Row for the 100 m ideal lap: its time in each sector, read off the stitched lap
 function microRow(A,bike,bestLap,fr,len,cols){
@@ -1045,6 +1035,7 @@ const GROUPS=[
   {id:"riding",label:"Riding",panels:[
     {id:"cThr",label:"Throttle %",short:"Throttle",key:"thr",min:0,max:100,f:0},
     {id:"cBrk",label:"Front brake bar",short:"Brake",key:"fb",min:0,f:1},
+    {id:"cRbrk",label:"Rear brake bar",short:"Rear brake",key:"rb",min:0,f:1},
     {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0},
     {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2},
     {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0}]},
@@ -1052,7 +1043,6 @@ const GROUPS=[
     {id:"cLean",label:"Lean angle °",short:"Lean",key:"lean",f:0},
     {id:"cSteer",label:"Steering °",short:"Steer",key:"steer",f:1},
     {id:"cLon",label:"Longitudinal G",short:"Lon G",key:"lon",f:2},
-    {id:"cRbrk",label:"Rear brake bar",short:"Rear brake",key:"rb",min:0,f:1},
     {id:"cFsus",label:"Front suspension % of travel",short:"Front susp",key:"fsusp",f:0},
     {id:"cRsus",label:"Rear suspension % of travel",short:"Rear susp",key:"rsusp",f:0},
     {id:"cPitch",label:"Pitch ° (wheelie / stoppie)",short:"Pitch",key:"pitch",f:1}]},
