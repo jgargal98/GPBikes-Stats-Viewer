@@ -163,6 +163,13 @@ static float g_time;        /* latest on-track time, seconds */
 static float g_dist;        /* latest position along the centreline, meters */
 static float g_susp_max[2]; /* shock travel, meters: front, rear */
 
+/* Track centre line, kept until the session file is open: the game may send it
+   before or after EventInit */
+#define MAX_SEGMENTS 4096
+static SPluginsGPBTrackSegment_t g_segs[MAX_SEGMENTS];
+static int g_nsegs;
+static int g_track_pending;
+
 /* Previous telemetry values, to log changes as events */
 static int g_prev_valid;
 static int g_prev_crashed, g_prev_pitlim, g_prev_tc, g_prev_eb, g_prev_aw;
@@ -298,6 +305,35 @@ static void end(Line *l)
 	write_line(g_session, l);
 }
 
+/* Writes the centre line as one record: {"type":"track","segments":[[type,length,
+   radius,angle,x,y,height],...]}. It can run to many kilobytes, so the line is sent
+   to the file in pieces as it fills */
+static void write_track(void)
+{
+	Line l;
+	int i;
+	if (g_session == INVALID_HANDLE_VALUE || !g_nsegs) return;
+	begin(&l, "track");
+	put_key(&l, "segments");
+	put(&l, '[');
+	for (i = 0; i < g_nsegs; i++) {
+		const SPluginsGPBTrackSegment_t *g = &g_segs[i];
+		if (l.n > (int)sizeof l.s - 200) { write_raw(g_session, l.s, l.n); l.n = 0; }
+		if (i) put(&l, ',');
+		put(&l, '['); put_int(&l, g->m_iType);
+		put(&l, ','); put_float(&l, g->m_fLength, 3);
+		put(&l, ','); put_float(&l, g->m_fRadius, 3);
+		put(&l, ','); put_float(&l, g->m_fAngle, 3);
+		put(&l, ','); put_float(&l, g->m_afStart[0], 3);
+		put(&l, ','); put_float(&l, g->m_afStart[1], 3);
+		put(&l, ','); put_float(&l, g->m_fHeight, 3);
+		put(&l, ']');
+	}
+	put(&l, ']');
+	end(&l);
+	g_track_pending = 0;
+}
+
 /* --- Plugin API ----------------------------------------------------------- */
 
 __declspec(dllexport) char *GetModID(void)
@@ -324,7 +360,7 @@ __declspec(dllexport) int Startup(char *save_path)
 	for (i = 0, sub = "gpbstats.log"; sub[i]; i++) path[n++] = sub[i];
 	path[n] = 0;
 	g_log = open_append(path);
-	log_msg("gpbstats 0.4 loaded (laps, splits, speed trap, events, telemetry at 50 Hz)");
+	log_msg("gpbstats 0.5 loaded (laps, splits, speed trap, events, track, telemetry at 50 Hz)");
 	return GPB_TELEMETRY_50HZ;
 }
 
@@ -347,7 +383,7 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	g_susp_max[0] = e.m_afSuspMaxTravel[0];
 	g_susp_max[1] = e.m_afSuspMaxTravel[1];
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.4\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.5\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -364,6 +400,7 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	put_key(&l, "steerLock"); put_float(&l, e.m_fSteerLock, 1);
 	put_key(&l, "dataSize"); put_int(&l, size);
 	end(&l);
+	if (g_track_pending) write_track();
 }
 
 __declspec(dllexport) void EventDeinit(void)
@@ -586,4 +623,18 @@ __declspec(dllexport) void RaceSpeed(void *data, int size)
 	put_key(&l, "session"); put_int(&l, sp.m_iSession);
 	put_key(&l, "kmh"); put_float(&l, sp.m_fSpeed * 3.6f, 2);
 	end(&l);
+}
+
+/* Track centre line. Race data (start line and split positions) is ignored: it is
+   known to be wrong in current GP Bikes builds */
+__declspec(dllexport) void TrackCenterline(int count, SPluginsGPBTrackSegment_t *segs, void *race_data)
+{
+	int i;
+	(void)race_data;
+	if (!segs || count <= 0) return;
+	if (count > MAX_SEGMENTS) { log_msg("track centre line has more segments than kept; truncated"); count = MAX_SEGMENTS; }
+	for (i = 0; i < count; i++) g_segs[i] = segs[i];
+	g_nsegs = count;
+	g_track_pending = 1;
+	write_track(); /* no-op until the session file is open */
 }

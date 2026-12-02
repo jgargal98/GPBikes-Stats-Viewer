@@ -8,7 +8,8 @@ Work in progress, built in small phases:
 - **1a:** official lap times, invalid flag, splits, event and session info.
 - **1b:** telemetry at 50 Hz stamped with the game's real on-track time.
 - **1c:** speed trap readings with where they happened, and the riders in the event.
-- **1d (current):** more telemetry channels and events (crash, pit limiter, ECU setting changes).
+- **1d:** more telemetry channels and events (crash, pit limiter, ECU setting changes).
+- **2 (current):** the track centre line.
 
 ## Install
 
@@ -22,7 +23,9 @@ Written to `Documents\PiBoSo\GP Bikes\gpbstats\`:
 - `YYYY-MM-DD_hh-mm-ss.jsonl`: one file per event (track and bike loaded), one JSON record per line:
   `event`, `run` (bike goes on track), `split`, `lap` (`timeMs`, `invalid`, `best`), `speed` (speed trap,
   `kmh`, `raceNum`), `entry` (rider and race number), `crash` / `crashEnd`, `pitLimiter` (`on`),
-  `ecu` (`map`, `tc`, `eb`, `aw`; written at the start of each run and on every change), `runEnd`, `eventEnd`.
+  `ecu` (`map`, `tc`, `eb`, `aw`; written at the start of each run and on every change),
+  `track` (`segments`: `[type, length, radius, angle, x, y, height]` per centre line segment; type 0 straight,
+  1 curve; radius negative for left curves; angle in degrees from north), `runEnd`, `eventEnd`.
   Split, lap, speed and run-end records carry `run`, `t` (on-track time of the latest telemetry sample)
   and `d` (its distance along the centreline), to line them up with the CSV.
 - `YYYY-MM-DD_hh-mm-ss.csv`: telemetry at 50 Hz with the column names and units of the built-in

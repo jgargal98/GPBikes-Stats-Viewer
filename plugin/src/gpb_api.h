@@ -101,6 +101,17 @@ typedef struct
 	int m_iBestDiff;  /* milliseconds. Difference with best lap */
 } SPluginsGPBBikeSplit_t;
 
+/* Track centre line, as consecutive straight and curved segments */
+typedef struct
+{
+	int m_iType;       /* 0 = straight; 1 = curve */
+	float m_fLength;   /* meters */
+	float m_fRadius;   /* curve radius in meters. < 0 for left curves; 0 for straights */
+	float m_fAngle;    /* start angle in degrees. 0 = north */
+	float m_afStart[2]; /* start position in meters */
+	float m_fHeight;   /* start height in meters */
+} SPluginsGPBTrackSegment_t;
+
 /* Race data: sent for every rider in the event, including the player */
 
 typedef struct
