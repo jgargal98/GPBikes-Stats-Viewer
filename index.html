@@ -119,7 +119,14 @@ table{font-size:13px}th,td{padding:6px 4px}
 .chart .sb{stroke:#3a414b;stroke-dasharray:3 4}
 .chart .cur{stroke:var(--ink);stroke-width:1;opacity:.6}
 .mapbox{position:sticky;top:12px;border:1px solid var(--line);background:var(--panel)}
-#tMap{display:block;width:100%;height:clamp(300px,42vh,720px)}
+#tMap{display:block;width:100%;height:clamp(300px,42vh,720px);cursor:zoom-in}
+/* Enlarged map: the same panel lifted over a darkened page */
+#mapShade{position:fixed;inset:0;background:rgba(5,7,10,.78);z-index:40}
+.mapbox.big{position:fixed;inset:4vh 4vw;z-index:41;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.mapbox.big #tMap{flex:1;height:auto;min-height:0;cursor:default}
+.mapclose{display:none}
+.mapbox.big .mapclose{display:block;position:absolute;top:8px;right:8px;z-index:2;min-height:36px}
+.mapbox.big .maptabs{padding-right:96px}
 .h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}
 #tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
 #tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
@@ -275,7 +282,8 @@ tr.ideal td{color:var(--dim);font-style:italic}
             <button data-lap="b" aria-pressed="false"><span class="lb">B</span></button>
             <button data-lap="diff" aria-pressed="true">A vs B</button>
           </div>
-          <svg id="tMap" aria-label="Track map"></svg>
+          <button class="mapclose" id="mapClose" aria-label="Close the enlarged map">Close</button>
+          <svg id="tMap" aria-label="Track map" title="Click to enlarge"></svg>
           <div class="maplegend" id="mapLegend"></div>
           <div class="zones" id="zoneList" hidden></div>
         </div>
@@ -1289,6 +1297,18 @@ $("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTr
 $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
 $("charts").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){T.group=b.dataset.g;buildCharts();drawAll()}});
+// Enlarged map: click the map to lift it over the page; Esc, Close or a click outside puts it back
+function setMapBig(on){
+  const box=$("tMap").closest(".mapbox");
+  if(on===box.classList.contains("big"))return;
+  box.classList.toggle("big",on);
+  if(on){const sh=document.createElement("div");sh.id="mapShade";sh.onclick=()=>setMapBig(false);document.body.appendChild(sh)}
+  else $("mapShade")?.remove();
+  drawMap();setCursor(T.cursor);
+}
+$("tMap").addEventListener("click",()=>{if(!$("tMap").closest(".mapbox").classList.contains("big"))setMapBig(true)});
+$("mapClose").onclick=()=>setMapBig(false);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")setMapBig(false)});
 $("mapTabs").onclick=e=>{const b=e.target.closest("[data-map]");if(b){T.mapMode=b.dataset.map;drawMap();setCursor(T.cursor)}};
 $("mapLap").onclick=e=>{const b=e.target.closest("[data-lap]");if(b){T.mapLap=b.dataset.lap;drawMap();setCursor(T.cursor)}};
 $("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(!r)return;
