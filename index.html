@@ -123,7 +123,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 /* Enlarged map: the same panel lifted over a darkened page */
 #mapShade{position:fixed;inset:0;background:rgba(5,7,10,.78);z-index:40}
 .mapbox.big{position:fixed;inset:4vh 4vw;z-index:41;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.6)}
-.mapbox.big #tMap{flex:1;height:auto;min-height:0;cursor:default}
+.mapbox.big #tMap{flex:1;height:auto;min-height:0;cursor:grab;touch-action:none}.mapbox.big #tMap.drag{cursor:grabbing}
 .mapclose{display:none}
 .mapbox.big .mapclose{display:block;position:absolute;top:8px;right:8px;z-index:2;min-height:36px}
 .mapbox.big .maptabs{padding-right:96px}
@@ -1332,7 +1332,12 @@ function drawMap(){
   const W=svg.clientWidth,H=svg.clientHeight,r=T.ra,n=r.x.length;
   const [v0,v1]=viewRange();let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=v0;i<=v1;i++){x0=Math.min(x0,r.x[i]);x1=Math.max(x1,r.x[i]);y0=Math.min(y0,r.y[i]);y1=Math.max(y1,r.y[i])}
   if(zoomed()){const m=Math.max(x1-x0,y1-y0)*.12+15;x0-=m;x1+=m;y0-=m;y1+=m}
-  const s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
+  let s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
+  // Enlarged map: the wheel zoom and drag pan scale the projection itself, so lines and
+  // labels keep their size in pixels while the track gets bigger
+  if(mapIsBig()){const z=T.mapZ;s*=z.k;ox=ox*z.k+z.tx;oy=H-z.k*H+z.k*oy-z.ty}
+  // Labels are pulled inside the map; one whose point is off screen (zoomed in) is left out
+  const onScreen=(x,y)=>x>-30&&x<W+30&&y>-30&&y<H+30;
   const P=i=>[ox+(r.x[Math.max(0,Math.min(n-1,i))]-x0)*s,H-(oy+(r.y[Math.max(0,Math.min(n-1,i))]-y0)*s)];T.mapP=P;
   // The track as a band under everything else
   const tm=trackModel(lapById(T.a).s.venue,T.len),Q=(x,y)=>[ox+(x-x0)*s,H-(oy+(y-y0)*s)];
@@ -1380,14 +1385,14 @@ function drawMap(){
       return m}).join("");
     T.zonesA=brakeZones(T.ra);T.zonesB=T.rb?brakeZones(T.rb):[];
     out+=mark(T.zonesA,"var(--a)",1)+(T.rb?mark(T.zonesB,"var(--b)",-1):"");
-    T.zonesA.forEach((z,k)=>{if(!inView(z.start))return;const [px,py]=P(z.start),[nx,ny]=N(z.start);
+    T.zonesA.forEach((z,k)=>{if(!inView(z.start))return;const [px,py]=P(z.start),[nx,ny]=N(z.start);if(!onScreen(px,py))return;
       // Keep zone numbers inside the map
       const lx=Math.max(10,Math.min(W-10,px+nx*24)),ly=Math.max(14,Math.min(H-6,py+ny*24+4));
       out+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="zl" text-anchor="middle">${k+1}</text>`});
   }
   if(mode==="gear"){
     const label=(r2,col,side)=>shiftPoints(r2).filter(sh=>!zoomed()||(sh.i>=v0&&sh.i<=v1)).map(sh=>{
-      const [px,py]=P(sh.i),[nx,ny]=N(sh.i),o=side*12;
+      const [px,py]=P(sh.i),[nx,ny]=N(sh.i),o=side*12;if(!onScreen(px,py))return "";
       const lx=Math.max(8,Math.min(W-8,px+nx*o)),ly=Math.max(12,Math.min(H-4,py+ny*o+4));
       return `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2" fill="${col}"/><text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" class="gn" fill="${col}" text-anchor="middle">${sh.g}</text>`}).join("");
     if(lapSel!=="b")out+=label(T.ra,"var(--a)",1);
@@ -1399,18 +1404,18 @@ function drawMap(){
   const clampX=x=>Math.max(14,Math.min(W-14,x)),clampY=y=>Math.max(14,Math.min(H-6,y));
   T.fr.slice(0,-1).forEach((f,k)=>{
     const b=Math.round(f*(n-1));if(!inView(b))return;
-    const [px,py]=at(b),[nx,ny]=N(b),o=halfPx+12;
+    const [px,py]=at(b),[nx,ny]=N(b),o=halfPx+12;if(!onScreen(px,py))return;
     out+=`<line x1="${(px-nx*halfPx).toFixed(1)}" y1="${(py-ny*halfPx).toFixed(1)}" x2="${(px+nx*halfPx).toFixed(1)}" y2="${(py+ny*halfPx).toFixed(1)}" class="${k?"secb":"secb sf"}"/>`
       +`<text x="${clampX(px+nx*o).toFixed(1)}" y="${clampY(py+ny*o+4).toFixed(1)}" class="secl" text-anchor="middle">${k?"S"+k:"S/F"}</text>`;
   });
   // Speed trap as a bar across the track, and each lap's top-speed point on its side of the line
   const ti=trapIndex(lapById(T.a).s.venue);
-  if(ti!=null&&(!zoomed()||(ti>=v0&&ti<=v1))){const [px,py]=P(ti),[nx,ny]=N(ti);
+  if(ti!=null&&(!zoomed()||(ti>=v0&&ti<=v1))&&onScreen(...P(ti))){const [px,py]=P(ti),[nx,ny]=N(ti);
     out+=`<line x1="${(px-nx*11).toFixed(1)}" y1="${(py-ny*11).toFixed(1)}" x2="${(px+nx*11).toFixed(1)}" y2="${(py+ny*11).toFixed(1)}" class="trapm"/>`
       +`<text x="${Math.max(20,Math.min(W-20,px-nx*26)).toFixed(1)}" y="${Math.max(14,Math.min(H-6,py-ny*26+4)).toFixed(1)}" class="ax" text-anchor="middle">Trap</text>`}
   if(mode!=="brake"&&mode!=="gear")[[T.ra,"var(--a)",1],...(T.rb?[[T.rb,"var(--b)",-1]]:[])].forEach(([r,c,side])=>{
     const i=topIndex(r);if(zoomed()&&(i<v0||i>v1))return;
-    const [px,py]=P(i),[nx,ny]=N(i),o=side*14;
+    const [px,py]=P(i),[nx,ny]=N(i),o=side*14;if(!onScreen(px,py))return;
     out+=`<path d="M${(px+nx*o).toFixed(1)},${(py+ny*o-5).toFixed(1)}l5,8h-10z" fill="${c}"/>`
       +`<text x="${Math.max(16,Math.min(W-16,px+nx*(o+side*20))).toFixed(1)}" y="${Math.max(12,Math.min(H-4,py+ny*(o+side*20)+4)).toFixed(1)}" class="gn" fill="${c}" text-anchor="middle">${r.speed[i].toFixed(0)}</text>`});
   svg.innerHTML=out+`<circle id="mapCur" r="6" cx="-20" cy="-20" class="mcur"/>`;
@@ -1496,13 +1501,36 @@ $("charts").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if
 function setMapBig(on){
   const box=$("tMap").closest(".mapbox");
   if(on===box.classList.contains("big"))return;
-  box.classList.toggle("big",on);
+  box.classList.toggle("big",on);T.mapZ={k:1,tx:0,ty:0};
   if(on){const sh=document.createElement("div");sh.id="mapShade";sh.onclick=()=>setMapBig(false);document.body.appendChild(sh)}
   else $("mapShade")?.remove();
   drawMap();setCursor(T.cursor);
 }
 $("tMap").addEventListener("click",()=>{if(!$("tMap").closest(".mapbox").classList.contains("big"))setMapBig(true)});
 $("mapClose").onclick=()=>setMapBig(false);
+// Wheel and drag on the enlarged map. The zoom is a scale k and a shift t applied to the
+// fitted map (screen = k * fitted + t), kept so the point under the pointer stays put.
+function mapIsBig(){return $("tMap").closest(".mapbox").classList.contains("big")}
+T.mapZ={k:1,tx:0,ty:0};
+let mapFrame=0;
+const redrawMap=()=>{if(!mapFrame)mapFrame=requestAnimationFrame(()=>{mapFrame=0;drawMap();setCursor(T.cursor)})};
+$("tMap").addEventListener("wheel",e=>{
+  if(!mapIsBig())return;e.preventDefault();
+  const z=T.mapZ,b=$("tMap").getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;
+  const k=Math.max(1,Math.min(40,z.k*Math.exp(-e.deltaY*(e.deltaMode?.05:.0015))));
+  // Back at the fitted size there is nothing to pan, so the map recentres
+  if(k===1){T.mapZ={k:1,tx:0,ty:0}}
+  else{z.tx=mx-(mx-z.tx)*k/z.k;z.ty=my-(my-z.ty)*k/z.k;z.k=k}
+  redrawMap()},{passive:false});
+$("tMap").addEventListener("pointerdown",e=>{
+  if(!mapIsBig()||e.button!==0)return;
+  const svg=$("tMap"),z=T.mapZ,x0=e.clientX,y0=e.clientY,t0=[z.tx,z.ty];
+  svg.setPointerCapture(e.pointerId);svg.classList.add("drag");
+  const move=ev=>{z.tx=t0[0]+ev.clientX-x0;z.ty=t0[1]+ev.clientY-y0;redrawMap()};
+  const up=()=>{svg.classList.remove("drag");svg.removeEventListener("pointermove",move);svg.removeEventListener("pointerup",up);svg.removeEventListener("pointercancel",up)};
+  svg.addEventListener("pointermove",move);svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up)});
+// Double click puts the enlarged map back to its fitted size
+$("tMap").addEventListener("dblclick",()=>{if(mapIsBig()){T.mapZ={k:1,tx:0,ty:0};redrawMap()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")setMapBig(false)});
 $("mapTabs").onclick=e=>{const b=e.target.closest("[data-map]");if(b){T.mapMode=b.dataset.map;drawMap();setCursor(T.cursor)}};
 $("mapLap").onclick=e=>{const b=e.target.closest("[data-lap]");if(b){T.mapLap=b.dataset.lap;drawMap();setCursor(T.cursor)}};
