@@ -180,7 +180,8 @@ tr.grprow td{padding:22px 8px 8px;color:var(--ink);font-weight:500;border-bottom
 tr.grprow:first-child td{padding-top:8px}
 tr.pitrow td{padding:4px 8px;font-size:12px;color:var(--dim);border-top:1px dashed var(--line);border-bottom:1px dashed var(--line)}
 tr.excl td{opacity:.45}
-td.warn{color:#ffb020}.bzpick{margin:4px 0 10px}tr.excl td:last-child{opacity:1}
+td.warn{color:#ffb020}
+#crTbl td{white-space:nowrap} #crTbl td.cause{white-space:normal;min-width:190px}.bzpick{margin:4px 0 10px}tr.excl td:last-child{opacity:1}
 .exbtn{min-width:72px}
 .short.off{color:#ef4444;border-color:#ef4444}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
@@ -298,6 +299,9 @@ tr.ideal td{color:var(--dim);font-style:italic}
       <p class="note">Every lap on this track through one braking zone of lap A. Pick a zone to compare where each lap starts braking, how hard and how long it brakes, how far the rear wheel was in the air (stoppie), and how much speed it carries into the apex. "Time" runs from 150 m before lap A's brake point to 50 m after it picks the throttle up again; purple is the quickest. Picking a zone also zooms the charts and map onto it.</p>
       <div class="zsec bzpick" id="bzPick" role="group" aria-label="Braking zone"></div>
       <div class="scroll"><table id="bzTbl"><thead id="bzHead"></thead><tbody id="bzBody"></tbody></table></div>
+      <h2 style="margin-top:28px">Crashes</h2>
+      <p class="note">Every crash on this track. The game only calls a crash once the bike is already going down, so "Before the fall" is the bike half a second earlier (speed · lean · front brake · throttle), and the peaks cover the 3 seconds up to the call. Next to each value, in grey, is the median of your laps without a crash at the same place, so the difference is what changed. "Likely cause" is a rule-of-thumb reading of what went clearly beyond those laps, not a verdict: a locked front or more brake while leaned points at the front, rear wheel spin on the throttle at a highside, a longer stoppie or a lower gear than usual at the braking (more engine braking on the rear). "Show" puts the crash lap as A against your best clean lap and zooms onto it.</p>
+      <div class="scroll"><table id="crTbl"><thead id="crHead"></thead><tbody id="crBody"></tbody></table></div>
     </div>
   </section>
 
@@ -625,7 +629,7 @@ function parseGpbstats(name,events,text){
       const ecus=ev.filter(e=>e.type==="ecu"&&e.run===run.run);
       const at=t=>ecus.filter(e=>e.t<=t).pop()||ecus[0];
       const ecu=ecus.length?{from:at(l.start[0]),to:at(l.end[0])}:null;
-      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,crashD:crashes.map(e=>e.d),ecu,splits:l.splits,splitD:l.splitD,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,crashD:crashes.map(e=>e.d),crashes:crashes.map(e=>({d:e.d,t:map(e.t)})),ecu,splits:l.splits,splitD:l.splitD,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
         trap:tr?{kmh:tr.kmh,d:tr.d}:null});
     });
     markShort(s);
@@ -853,7 +857,7 @@ function render(){
   T.ghosts=others.filter(l=>l!==A&&l!==B).slice(0,T.also==="best"?5:99).map(l=>resample(l,len));
   buildCharts();
   $("teleFind").innerHTML=`<span class="la">${esc(lapName(A))}</span>`+(B?` – <span class="lb">${esc(lapName(B))}</span>`:"");
-  renderStats(A,B,ra,rb);renderSectors(A,len);renderBraking(A,len);renderZoomBar();setView(T.view);
+  renderStats(A,B,ra,rb);renderSectors(A,len);renderBraking(A,len);renderCrashes(A,len);renderZoomBar();setView(T.view);
 }
 function renderStats(A,B,ra,rb){
   const st=r=>{let vmax=0,vmin=1e9;for(let i=0;i<r.speed.length;i++){vmax=Math.max(vmax,r.speed[i]);vmin=Math.min(vmin,r.speed[i])}
@@ -906,6 +910,86 @@ function renderBraking(A,len){
     <td class="n">${b.apexV.toFixed(0)} km/h</td>
     <td class="n${b.time===best?" pb":""}">${b.time.toFixed(3)}</td><td class="n">${b.time===best?"":"+"+(b.time-best).toFixed(3)}</td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("");
+}
+// --- Crash report --------------------------------------------------------------
+// The game calls a crash late, with the bike already going down, so the snapshot is taken
+// half a second earlier and the peaks cover the 3 seconds up to the call.
+const slipOf=(w,v)=>v>20?(w*3.6-v)/v*100:0;
+function crashInfo(l,c){
+  const col=l.s.col,t=col.Time;let i=l.i0;while(i<l.i1&&t[i]<c.t)i++;
+  const at=tt=>{let k=i;while(k>l.i0&&t[k]>tt)k--;return k};
+  const f=at(c.t-.5),w0=at(c.t-3),w1=at(c.t-.25),D=col.Distance;
+  const sp=col.Speed,ln=col.Lean,fb=col.FrontBrake,th=col.Throttle,fw=col.FrontWheel,rw=col.RearWheel,mr=col.MatR,gr=col.Gear;
+  const pk={lean:0,fb:0,frontLock:0,rearSpin:0,rearAir:0};
+  for(let k=w0;k<=w1;k++){
+    if(k<=f)pk.lean=Math.max(pk.lean,Math.abs(ln?ln[k]:0));
+    pk.fb=Math.max(pk.fb,fb?fb[k]:0);
+    if(fw)pk.frontLock=Math.min(pk.frontLock,slipOf(fw[k],sp[k]));
+    if(rw&&th&&th[k]>15)pk.rearSpin=Math.max(pk.rearSpin,slipOf(rw[k],sp[k]));
+    if(mr&&mr[k]===0&&k>w0)pk.rearAir+=Math.max(0,D[k]-D[k-1]);
+  }
+  return {d:D[f],d0:D[w0],d1:D[w1],speed:sp[f],lean:ln?Math.abs(ln[f]):null,fb:fb?fb[f]:null,thr:th?th[f]:null,gear:gr?gr[f]:null,pk};
+}
+// The laps without a crash at the same place: median snapshot and median peaks over the same stretch
+function cleanAt(venue,len,x){
+  const laps=allLaps().filter(l=>l.s.venue===venue&&!l.crash&&!l.virtual&&!EXCLUDED.has(l.id));
+  if(!laps.length)return null;
+  const g=d=>Math.min(Math.floor(len/STEP),Math.max(0,Math.round(d/STEP))),gf=g(x.d),g0=g(x.d0),g1=Math.max(g0,g(x.d1));
+  const per=laps.map(l=>{const r=resample(l,len),pk={lean:0,fb:0,frontLock:0,rearSpin:0,rearAir:0};
+    for(let k=g0;k<=g1;k++){
+      if(k<=gf&&r.lean)pk.lean=Math.max(pk.lean,Math.abs(r.lean[k]));
+      pk.fb=Math.max(pk.fb,r.fb[k]);
+      if(r.fw)pk.frontLock=Math.min(pk.frontLock,slipOf(r.fw[k],r.speed[k]));
+      if(r.rw&&r.thr[k]>15)pk.rearSpin=Math.max(pk.rearSpin,slipOf(r.rw[k],r.speed[k]));
+      if(r.matr&&r.matr[k]===0)pk.rearAir+=STEP;
+    }
+    return {speed:r.speed[gf],lean:r.lean?Math.abs(r.lean[gf]):null,fb:r.fb[gf],thr:r.thr[gf],gear:r.gear?r.gear[gf]:null,pk}});
+  const med=f=>{const v=per.map(f).filter(v=>v!=null).sort((a,b)=>a-b);return v.length?v[v.length>>1]:null};
+  return {speed:med(p=>p.speed),lean:med(p=>p.lean),fb:med(p=>p.fb),thr:med(p=>p.thr),gear:med(p=>p.gear),n:laps.length,
+    pk:Object.fromEntries(Object.keys(per[0].pk).map(k=>[k,med(p=>p.pk[k])]))};
+}
+// Rule of thumb: what the crash lap did clearly beyond what the clean laps do at that spot
+function crashFlags(x,ref){
+  const r=ref?ref.pk:{lean:0,fb:0,frontLock:0,rearSpin:0,rearAir:0};
+  return {frontLock:x.pk.frontLock<=Math.min(-15,r.frontLock-10),rearSpin:x.pk.rearSpin>=Math.max(15,r.rearSpin+10),
+    rearAir:x.pk.rearAir>=Math.max(20,r.rearAir+30),brakeLean:x.pk.fb>=Math.max(2,r.fb+3)&&x.pk.lean>=30,
+    lean:!!ref&&x.pk.lean>r.lean+5,speed:!!ref&&ref.speed>0&&x.speed>ref.speed*1.05,
+    // A lower gear than usual brakes the rear harder with the engine
+    gear:!!ref&&x.gear>0&&ref.gear>0&&x.gear<ref.gear?ref.gear:0};
+}
+function crashCause(f){
+  const out=[];
+  if(f.frontLock)out.push("front locked");else if(f.brakeLean)out.push("more brake than usual while leaned");
+  if(f.rearSpin)out.push("rear spin on the throttle");
+  if(f.rearAir)out.push("rear in the air for longer");
+  if(f.lean)out.push("more lean than usual");
+  if(f.speed)out.push("faster than usual");
+  if(f.gear)out.push(`lower gear than usual (usually G${f.gear})`);
+  return out.length?out.join(", "):"nothing unusual: likely past the limit of grip";
+}
+function renderCrashes(A,len){
+  const order=new Map();sessionGroups().forEach((g,gi)=>g.forEach(x=>order.set(x,gi)));
+  const list=allLaps().filter(l=>l.s.venue===A.s.venue&&l.crashes&&l.crashes.length)
+    .sort((x,y)=>order.get(x.s)-order.get(y.s)||x.s.run-y.s.run||x.n-y.n)
+    .flatMap(l=>l.crashes.map((c,k)=>({l,k,x:crashInfo(l,c)})));
+  if(!list.length){$("crHead").innerHTML="";$("crBody").innerHTML=`<tr><td>No crashes on this track</td></tr>`;return}
+  const fr=T.fr,zones=mainZones(T.ra),M=m=>Math.round(m/STEP),f0=(v,u)=>v==null?"—":v.toFixed(0)+u;
+  // Where: the sector and, when it falls inside one, lap A's braking zone
+  const where=d=>{const sec=fr.findIndex((b,k)=>k>0&&d<=b*len);
+    const z=zones.findIndex(z=>d>=(z.start-M(150))*STEP&&d<=(z.gas>=0?z.gas:z.apex+M(60))*STEP+50);
+    return `${(d/1000).toFixed(2)} km · S${sec<1?fr.length-1:sec}${z>=0?` · zone ${z+1}`:""}`};
+  $("crHead").innerHTML=`<tr><th>Lap</th><th>Where</th><th class="n">Before the fall</th><th class="n">Peak lean</th><th class="n">Peak brake</th><th class="n">Front lock</th><th class="n">Rear spin</th><th class="n">Rear in air</th><th>Likely cause</th><th></th></tr>`;
+  // One line per moment: speed, lean, front brake and throttle
+  const moment=m=>m?`${f0(m.speed," km/h")} · ${f0(m.lean,"°")} · ${m.fb==null?"—":m.fb.toFixed(1)+" bar"} · ${f0(m.thr,"%")}`:"—";
+  $("crBody").innerHTML=list.map(({l,x})=>{const ref=cleanAt(A.s.venue,len,x),fl=crashFlags(x,ref);
+    // Crash lap's peak, with the clean laps' median beside it
+    const pk=(k,v,u,warn)=>`<td class="n${warn?" warn":""}">${v(x.pk[k])}${u}${ref?` <span class="tag">${v(ref.pk[k])}${u}</span>`:""}</td>`,i0=v=>v.toFixed(0),i1=v=>v.toFixed(1);
+    return `<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
+    <td>L${l.n} <span class="tag">${esc(l.s.evTime||"")}</span></td><td>${where(x.d)}</td>
+    <td class="n">${x.gear?`<span class="tag">G${x.gear}</span> `:""}${moment(x)}${ref?`<br><span class="tag">${moment(ref)}</span>`:""}</td>
+    ${pk("lean",i0,"°",fl.lean)}${pk("fb",i1," bar",fl.brakeLean)}${pk("frontLock",i0,"%",fl.frontLock)}${pk("rearSpin",i0,"%",fl.rearSpin)}${pk("rearAir",i0," m",fl.rearAir)}
+    <td class="cause">${crashCause(fl)}</td>
+    <td><button class="pickbtn" data-cr="${esc(l.id)}" data-d="${x.d}">Show</button></td></tr>`}).join("");
 }
 // Row for the 100 m ideal lap: its time in each sector, read off the stitched lap
 function microRow(A,bike,bestLap,fr,len,cols){
@@ -1435,6 +1519,13 @@ $("bzPick").onclick=e=>{const b=e.target.closest("[data-bz]");if(!b)return;T.bz=
   const z=mainZones(T.ra)[T.bz],n=T.ra.t.length,M=m=>Math.round(m/STEP);
   T.view=[Math.max(0,z.start-M(150)),Math.min(n-1,(z.gas>=0?z.gas:z.apex+M(60))+M(50))];T.zoomSec=null;render()};
 $("bzBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
+// Crash: that lap as A, the best clean lap as B, zoomed from 300 m before the fall
+$("crBody").onclick=e=>{const b=e.target.closest("[data-cr]");if(!b)return;
+  const l=lapById(b.dataset.cr),len=trackLength(l.s.venue);T.a=l.id;
+  const best=allLaps().filter(x=>x.s.venue===l.s.venue&&!x.crash&&!x.virtual&&lapCounts(x,len)).sort((p,q)=>p.time-q.time)[0];
+  if(best)T.b=best.id;
+  const n=Math.floor(len/STEP)+1,g=Math.round(+b.dataset.d/STEP);
+  T.view=[Math.max(0,g-Math.round(300/STEP)),Math.min(n-1,g+Math.round(60/STEP))];T.zoomSec=null;render()};
 $("alsoShow").onchange=e=>{T.also=e.target.value;render()};
 $("nSec").onchange=e=>{T.sectors=+e.target.value;T.zoomSec=null;T.view=null;render()};
 $("secBody").onclick=e=>{
