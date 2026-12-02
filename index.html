@@ -124,8 +124,8 @@ table{font-size:13px}th,td{padding:6px 4px}
 #tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
 #tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
 #tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
-.maptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
-.maptabs button{border:0;border-radius:0;background:transparent;min-height:40px;font-size:14px}
+.maptabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-bottom:1px solid var(--line)}
+.maptabs button{border:0;border-radius:0;background:transparent;min-height:40px;font-size:14px;padding:0 4px}
 .maplap{display:flex;gap:6px;padding:8px 10px 0}
 .maplap[hidden]{display:none}
 .maplap button{min-height:32px;font-size:13px;padding:0 10px}
@@ -255,6 +255,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
         <div class="mapbox">
           <div class="maptabs" id="mapTabs" role="group" aria-label="Map view">
             <button data-map="delta" aria-pressed="true">Delta</button>
+            <button data-map="line" aria-pressed="false">Line</button>
             <button data-map="brake" aria-pressed="false">Braking</button>
             <button data-map="speed" aria-pressed="false">Speed</button>
             <button data-map="gear" aria-pressed="false">Gear</button>
@@ -433,9 +434,10 @@ const sgn = d => (d>=0?"+":"−")+Math.abs(d).toFixed(3);
 const STEP = 2; // metres between resampled points
 const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY",
   inthr:"InputThrottle",clutch:"Clutch",lean:"Lean",pitch:"Pitch",fsusp:"FrontSusp",rsusp:"RearSusp",fw:"FrontWheel",rw:"RearWheel",
-  eng:"CylHeadTemp",wat:"WaterTemp",fuel:"Fuel",tfl:"TyreFL",tfm:"TyreFM",tfr:"TyreFR",trl:"TyreRL",trm:"TyreRM",trr:"TyreRR",ecu:"ECU"};
+  eng:"CylHeadTemp",wat:"WaterTemp",fuel:"Fuel",tfl:"TyreFL",tfm:"TyreFM",tfr:"TyreFR",trl:"TyreRL",trm:"TyreRM",trr:"TyreRR",ecu:"ECU",
+  matf:"MatF",matr:"MatR"};
 // Channels that hold states, not measurements: take the nearest sample instead of interpolating
-const STEPPED=new Set(["gear","ecu"]);
+const STEPPED=new Set(["gear","ecu","matf","matr"]);
 const T = {sessions:[],a:null,b:null,sectors:4,cursor:null,tab:null};
 
 // --- Parsing -------------------------------------------------------------
@@ -577,7 +579,8 @@ function parseGpbstats(name,events,text){
     const plain=x=>(x||"?").replace(/"/g,"");
     const s={name:name+"#r"+run.run,venue:plain(head.track),vehicle:plain(head.bike),
       date:d.length===3?`${d[1]}/${d[2]}/${d[0].slice(2)}`:"",time:at.slice(11,19),
-      rate:Math.round((raw.length-1)/Math.max(1e-6,raw[raw.length-1]-raw[0])),col,laps:[],official:true};
+      rate:Math.round((raw.length-1)/Math.max(1e-6,raw[raw.length-1]-raw[0])),col,laps:[],official:true,
+      segments:(ev.find(e=>e.type==="track")||{}).segments||null};
     // Speed trap readings: only the player's (matched by name; with no entries, take them all)
     const me=ev.filter(e=>e.type==="entry"&&e.name===head.rider).map(e=>e.raceNum);
     const traps=ev.filter(e=>e.type==="speed"&&e.run===run.run&&(!me.length||me.includes(e.raceNum)));
@@ -958,6 +961,67 @@ const RAMP=["#3b0f70","#8c2981","#de4968","#fe9f6d","#fcfdbf"];
 const ramp=f=>{f=Math.max(0,Math.min(1,f));const x=f*(RAMP.length-1),i=Math.min(RAMP.length-2,Math.floor(x)),t=x-i;
   const h=c=>[1,3,5].map(k=>parseInt(c.slice(k,k+2),16)),p=h(RAMP[i]),q=h(RAMP[i+1]);
   return "rgb("+p.map((v,k)=>Math.round(v+(q[k]-v)*t)).join(",")+")"};
+// --- Track model -----------------------------------------------------------
+// Centre line every STEP metres along the lap, the track's half width and which surfaces
+// count as track. The centre line comes from the plugin's segments when a session has
+// them, otherwise from the average line of the fastest clean laps (an approximation).
+const OFF_COLOUR="#ef4444";
+function centreFromSegments(segs,n){
+  const rad=Math.PI/180;
+  // Point at distance d into a segment, for a heading convention (h) and turn sign (r):
+  // the game documents "0 = north" and "negative radius = left" but not the axes' handedness
+  const walk=(g,c,d)=>{
+    const [type,,r,ang,x,y]=g,phi=(90-c.h*ang)*rad;
+    if(!type||!r)return [x+Math.cos(phi)*d,y+Math.sin(phi)*d];
+    const R=c.r*r;return [x+R*(Math.sin(phi+d/R)-Math.sin(phi)),y-R*(Math.cos(phi+d/R)-Math.cos(phi))];
+  };
+  // The right convention makes every segment end where the next one starts
+  const convs=[{h:1,r:1},{h:1,r:-1},{h:-1,r:1},{h:-1,r:-1}];
+  const err=c=>segs.slice(0,-1).reduce((e,g,i)=>{const [x,y]=walk(g,c,g[1]);return e+Math.hypot(x-segs[i+1][4],y-segs[i+1][5])},0);
+  const c=convs.reduce((b,x)=>err(x)<err(b)?x:b,convs[0]);
+  const cx=new Float64Array(n),cy=new Float64Array(n);let k=0,d0=0;
+  for(let i=0;i<n;i++){
+    const d=i*STEP;while(k<segs.length-1&&d>d0+segs[k][1]){d0+=segs[k][1];k++}
+    [cx[i],cy[i]]=walk(segs[k],c,Math.min(d-d0,segs[k][1]));
+  }
+  return {cx,cy};
+}
+function trackModel(venue,len){
+  T.tm??={};const key=venue+"|"+len;if(T.tm[key])return T.tm[key];
+  const laps=allLaps().filter(l=>l.s.venue===venue);
+  const clean=laps.filter(l=>!l.short&&!l.crash).sort((a,b)=>a.time-b.time).slice(0,5);
+  if(!clean.length)return null;
+  const rs=clean.map(l=>resample(l,len)),n=rs[0].x.length;
+  // Average line of the fastest laps, smoothed over about 20 m
+  const ax=new Float64Array(n),ay=new Float64Array(n);
+  for(let i=0;i<n;i++){let sx=0,sy=0;rs.forEach(r=>{sx+=r.x[i];sy+=r.y[i]});ax[i]=sx/rs.length;ay[i]=sy/rs.length}
+  const sm=v=>Float64Array.from(v,(_,i)=>{let t=0,c=0;for(let j=Math.max(0,i-5);j<=Math.min(n-1,i+5);j++){t+=v[j];c++}return t/c});
+  let cx=sm(ax),cy=sm(ay),source="laps";
+  const seg=(T.sessions.find(x=>x.venue===venue&&x.segments)||{}).segments;
+  if(seg){
+    // Use the game's centre line only if it lies where the laps were ridden
+    const c=centreFromSegments(seg,n);let e=0;for(let i=0;i<n;i++)e+=Math.hypot(c.cx[i]-cx[i],c.cy[i]-cy[i]);
+    if(e/n<20){cx=c.cx;cy=c.cy;source="game"}
+  }
+  // Surfaces: the most ridden one is the track, the next the kerbs; 0 means a wheel in the air
+  const count={};rs.forEach(r=>{if(r.matr)r.matr.forEach(m=>{if(m)count[m]=(count[m]||0)+1})});
+  const order=Object.keys(count).sort((a,b)=>count[b]-count[a]).map(Number);
+  const mats=order.length?{main:order[0],kerb:order[1]}:null;
+  // Half width: how far from the centre line the laps go while on the track surface
+  const off=[];rs.forEach(r=>{for(let i=1;i<n-1;i++){
+    if(mats&&(r.matr[i]!==mats.main||r.matf[i]!==mats.main))continue;
+    const tx=cx[i+1]-cx[i-1],ty=cy[i+1]-cy[i-1],tl=Math.hypot(tx,ty)||1;
+    off.push(Math.abs(((r.x[i]-cx[i])*-ty+(r.y[i]-cy[i])*tx)/tl))}});
+  off.sort((a,b)=>a-b);
+  const half=Math.max(4,Math.min(10,off.length?off[Math.floor(off.length*.97)]:6));
+  return T.tm[key]={cx,cy,half,mats,source};
+}
+// Per resampled point: is either wheel on a surface that is neither track nor kerb?
+function offTrack(r,tm){
+  if(!tm||!tm.mats||!r.matr)return null;
+  const ok=m=>m===0||m===tm.mats.main||m===tm.mats.kerb;
+  return Uint8Array.from(r.matr,(m,i)=>ok(m)&&ok(r.matf[i])?0:1);
+}
 function drawMap(){
   const svg=$("tMap");if(!svg||!T.ra)return;
   // Delta needs two laps: a single lap shows its speed instead
@@ -971,13 +1035,31 @@ function drawMap(){
   if(zoomed()){const m=Math.max(x1-x0,y1-y0)*.12+15;x0-=m;x1+=m;y0-=m;y1+=m}
   const s=Math.min((W-24)/(x1-x0||1),(H-24)/(y1-y0||1)),ox=(W-(x1-x0)*s)/2,oy=(H-(y1-y0)*s)/2;
   const P=i=>[ox+(r.x[Math.max(0,Math.min(n-1,i))]-x0)*s,H-(oy+(r.y[Math.max(0,Math.min(n-1,i))]-y0)*s)];T.mapP=P;
+  // The track as a band under everything else
+  const tm=trackModel(lapById(T.a).s.venue,T.len),Q=(x,y)=>[ox+(x-x0)*s,H-(oy+(y-y0)*s)];
+  let ribbon="";
+  if(tm){
+    let d="";for(let i=0;i<n;i+=2){const [px,py]=Q(tm.cx[i],tm.cy[i]);d+=(i?"L":"M")+px.toFixed(1)+","+py.toFixed(1)}
+    const w=Math.max(3,2*tm.half*s);
+    ribbon=`<path d="${d}" fill="none" stroke="#323943" stroke-width="${(w+2).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#1c2128" stroke-width="${w.toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
   // Unit normal to the track at i, so A and B marks sit on either side of the line
   const N=i=>{const [ax,ay]=P(i-3),[bx,by]=P(i+3),dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy)||1;return [-dy/l,dx/l]};
-  const seg=Math.max(1,Math.round((mode==="delta"?50:10)/STEP));let out="";
+  const seg=Math.max(1,Math.round((mode==="delta"?50:10)/STEP));let out=ribbon;
   let vlo=1e9,vhi=0;if(mode==="speed")for(let i=0;i<n;i++){vlo=Math.min(vlo,show.speed[i]);vhi=Math.max(vhi,show.speed[i])}
   // Diverging colour for A vs B: orange where A is ahead, teal where B is, grey when level
   const mix=(f,col)=>`color-mix(in srgb, ${col} ${Math.round(25+75*Math.min(1,f))}%, var(--even))`;
-  for(let i=0;i+seg<n;i+=seg){
+  if(mode==="line"){
+    // Each lap's own line on the track, red where a wheel left the track and kerbs
+    const lw=zoomed()?2.4:1.5;
+    [[T.rb,"var(--b)"],[T.ra,"var(--a)"]].forEach(([r2,col])=>{if(!r2)return;
+      const off=offTrack(r2,tm);let d="",cur=null;
+      const flush=()=>{if(d)out+=`<path d="${d}" fill="none" stroke="${cur?OFF_COLOUR:col}" stroke-width="${cur?lw+1:lw}" stroke-linejoin="round"/>`;d=""};
+      for(let i=0;i<n;i++){const o=off?off[i]:0;const [px,py]=Q(r2.x[i],r2.y[i]);
+        if(o!==cur){if(d)d+="L"+px.toFixed(1)+","+py.toFixed(1);flush();cur=o;d="M"+px.toFixed(1)+","+py.toFixed(1)}else d+="L"+px.toFixed(1)+","+py.toFixed(1)}
+      flush()});
+  }
+  else for(let i=0;i+seg<n;i+=seg){
     const [ax,ay]=P(i),[bx,by]=P(i+seg);let c="var(--even)",w=4;
     if(mode==="delta"){const gain=T.delta?T.delta[i+seg]-T.delta[i]:0;c=!T.delta||Math.abs(gain)<.005?"var(--even)":gain>0?"var(--a)":"var(--b)"}
     else if(mode==="speed"&&lapSel==="diff"){const dv=T.ra.speed[i]-T.rb.speed[i];c=Math.abs(dv)<2?"var(--even)":mix(Math.abs(dv)/25,dv>0?"var(--a)":"var(--b)")}
@@ -1026,6 +1108,10 @@ function renderMapSide(mode,vlo,vhi,lapSel){
   const which=lapSel==="b"?`<span class="lb">Lap B</span>`:`<span class="la">Lap A</span>`;
   const leg=$("mapLegend"),list=$("zoneList");
   if(mode==="delta")leg.innerHTML=`<span class="la">■</span> A gains time · <span class="lb">■</span> B gains time · grey: even`;
+  else if(mode==="line"){const tm=trackModel(lapById(T.a).s.venue,T.len);
+    leg.innerHTML=`<span class="la">━</span> lap A${T.rb?` · <span class="lb">━</span> lap B`:""} · <span style="color:${OFF_COLOUR}">━</span> off track`
+      +(tm?` · band: track, ${(tm.half*2).toFixed(0)} m wide (estimated)${tm.source==="laps"?" from your fastest laps; sessions recorded with gpbstats 0.5 use the game's real layout":""}`:"")
+      +(tm&&!tm.mats?" · surface data needs the gpbstats plugin":"");}
   else if(mode==="speed"&&lapSel==="diff")leg.innerHTML=`Speed: <span class="la">■</span> A faster · <span class="lb">■</span> B faster · grey: within 2 km/h (stronger colour = bigger gap, up to 25 km/h)`;
   else if(mode==="speed")leg.innerHTML=`${which} speed <span class="rampbar"></span> ${vlo.toFixed(0)}–${vhi.toFixed(0)} km/h`;
   else if(mode==="gear")leg.innerHTML=`Number = gear engaged at that point (quick sequences show the final gear) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
@@ -1078,6 +1164,7 @@ async function addFiles(files){
     if(!s){$("teleWarn").textContent=`${f.name} is not a GP Bikes telemetry file`;continue}
     T.sessions=T.sessions.filter(x=>x.name!==s.name);T.sessions.push(s);
   }
+  T.tm={}; // track models depend on the laps loaded
   render();
 }
 $("teleFile").onchange=e=>addFiles([...e.target.files]);
