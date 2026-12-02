@@ -469,7 +469,7 @@ const STEP = 2; // metres between resampled points
 const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY",
   inthr:"InputThrottle",clutch:"Clutch",lean:"Lean",pitch:"Pitch",fsusp:"FrontSusp",rsusp:"RearSusp",fw:"FrontWheel",rw:"RearWheel",
   eng:"CylHeadTemp",wat:"WaterTemp",fuel:"Fuel",tfl:"TyreFL",tfm:"TyreFM",tfr:"TyreFR",trl:"TyreRL",trm:"TyreRM",trr:"TyreRR",ecu:"ECU",
-  matf:"MatF",matr:"MatR"};
+  matf:"MatF",matr:"MatR",fbin:"InputFrontBrake",rbin:"InputRearBrake"};
 // Channels that hold states, not measurements: take the nearest sample instead of interpolating
 const STEPPED=new Set(["gear","ecu","matf","matr"]);
 const T = {sessions:[],a:null,b:null,sectors:4,cursor:null,tab:null};
@@ -1069,7 +1069,10 @@ const GROUPS=[
   {id:"riding",label:"Riding",panels:[
     {id:"cThr",label:"Throttle %",short:"Throttle",key:"thr",min:0,max:100,f:0},
     {id:"cBrk",label:"Front brake bar",short:"Brake",key:"fb",min:0,f:1},
+    // How far the rider pulls each lever (gpbstats 1.1 on), to set against the pressure
+    {id:"cBrkIn",label:"Front brake lever %",short:"F lever",key:"fbin",min:0,max:100,f:0},
     {id:"cRbrk",label:"Rear brake bar",short:"Rear brake",key:"rb",min:0,f:1},
+    {id:"cRbrkIn",label:"Rear brake lever %",short:"R lever",key:"rbin",min:0,max:100,f:0},
     {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0},
     {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2},
     {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0}]},
