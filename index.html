@@ -13,7 +13,7 @@
    COLOUR graphite ground with faint grid, light ink, channel colours papaya orange (A) and teal (B) as on F1 timing graphics, F1 green and purple for bests
    TYPE IBM Plex Sans for text + IBM Plex Mono for every figure
    LAYOUT laptop: channel strip header, finding title, ladder full width, table below; phone: stacked rows */
-:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#22c55e;--sel:#ff8700;--a:#ff8700;--b:#00d7b0;--even:#4b525c}
+:root{color-scheme:dark;--bg:#111418;--grid:rgba(255,255,255,.035);--panel:#161a1f;--line:#2b3139;--ink:#e6e9ed;--dim:#8a939e;--best:#22c55e;--sel:#ff8700;--a:#ff8700;--b:#00d7b0;--ideal:#b45cff;--even:#4b525c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);min-height:100%}
 body{min-height:100vh}
@@ -142,6 +142,9 @@ table{font-size:13px}th,td{padding:6px 4px}
 .zoombar button:disabled{opacity:.4;cursor:default}
 .chart .selr{fill:var(--ink);opacity:.08}
 .charts{user-select:none}
+.ctabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);padding-top:10px}
+.ctabs button{border:0;background:none;min-height:40px;color:var(--dim);border-radius:0;padding:0 14px}
+.ctabs button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}
 #tMap .zl{fill:var(--ink);font:12px "IBM Plex Mono",monospace;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
 .rampbar{display:inline-block;width:70px;height:8px;vertical-align:middle;background:linear-gradient(90deg,#3b0f70,#8c2981,#de4968,#fe9f6d,#fcfdbf)}
 .zones{border-top:1px solid var(--line);padding:4px 10px 10px;max-height:min(46vh,520px);overflow:auto}
@@ -153,7 +156,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 #teleRead{display:flex;flex-wrap:wrap;gap:4px 16px;font:13px "IBM Plex Mono",ui-monospace,monospace;color:var(--dim);padding:10px 0;min-height:42px}
 #teleRead i{font-style:normal}
 #teleRead b{color:var(--ink);font-weight:500}
-td.pb{color:#b45cff;font-weight:600}
+td.pb{color:var(--ideal);font-weight:600}
 td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
 .trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
@@ -242,14 +245,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
             <span class="zhint">Drag on a chart to zoom in · double-click to go back</span>
           </div>
           <div id="teleRead"></div>
-          <div class="charts" id="charts">
-            <svg id="cSpeed" class="chart h-speed"></svg>
-            <svg id="cDelta" class="chart h-delta"></svg>
-            <svg id="cThr" class="chart h-mid"></svg>
-            <svg id="cBrk" class="chart h-mid"></svg>
-            <svg id="cGear" class="chart h-gear"></svg>
-            <svg id="cLat" class="chart h-mid"></svg>
-          </div>
+          <div class="charts" id="charts"></div>
         </div>
         <div class="mapbox">
           <div class="maptabs" id="mapTabs" role="group" aria-label="Map view">
@@ -430,7 +426,11 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const fmt = s => {const m=Math.floor(s/60),r=s-m*60;return m+":"+r.toFixed(3).padStart(6,"0")};
 const sgn = d => (d>=0?"+":"−")+Math.abs(d).toFixed(3);
 const STEP = 2; // metres between resampled points
-const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY"};
+const CH = {speed:"Speed",rpm:"Engine",gear:"Gear",thr:"Throttle",fb:"FrontBrake",rb:"RearBrake",lat:"LatAcc",lon:"LonAcc",steer:"Steer",x:"PosX",y:"PosY",
+  inthr:"InputThrottle",clutch:"Clutch",lean:"Lean",pitch:"Pitch",fsusp:"FrontSusp",rsusp:"RearSusp",fw:"FrontWheel",rw:"RearWheel",
+  eng:"CylHeadTemp",wat:"WaterTemp",fuel:"Fuel",tfl:"TyreFL",tfm:"TyreFM",tfr:"TyreFR",trl:"TyreRL",trm:"TyreRM",trr:"TyreRR",ecu:"ECU"};
+// Channels that hold states, not measurements: take the nearest sample instead of interpolating
+const STEPPED=new Set(["gear","ecu"]);
 const T = {sessions:[],a:null,b:null,sectors:4,cursor:null,tab:null};
 
 // --- Parsing -------------------------------------------------------------
@@ -637,7 +637,7 @@ function resample(lap,len){
     while(j<ds.length-2&&ds[j+1]<d)j++;
     const d0=ds[j],d1=ds[j+1]??d0,f=d1>d0?Math.min(1,Math.max(0,(d-d0)/(d1-d0))):0,i0=is[j],i1=is[j+1]??i0;
     out.t[g]=c.Time[i0]+(c.Time[i1]-c.Time[i0])*f-lap.t0;
-    keys.forEach(k=>{const a=c[CH[k]];out[k][g]=k==="gear"?(f<.5?a[i0]:a[i1]):a[i0]+(a[i1]-a[i0])*f});
+    keys.forEach(k=>{const a=c[CH[k]];out[k][g]=STEPPED.has(k)?(f<.5?a[i0]:a[i1]):a[i0]+(a[i1]-a[i0])*f});
   }
   lap.rs=out;return out;
 }
@@ -674,7 +674,8 @@ function resampleIdeal(lap,len){
   if(lap.rs&&lap.rs.len===len)return lap.rs;
   const nS=lap.src.length,parts=lap.src.map(x=>resample(x.l,len)),n=parts[0].t.length;
   const out={len,t:new Float64Array(n),jumps:[]};
-  const keys=Object.keys(parts[0]).filter(k=>parts[0][k] instanceof Float64Array&&k!=="t");
+  // Only channels every borrowed lap has (laps from the built-in plugin carry fewer)
+  const keys=Object.keys(parts[0]).filter(k=>k!=="t"&&parts.every(r=>r[k] instanceof Float64Array));
   keys.forEach(k=>out[k]=new Float64Array(n));
   let offset=0;
   for(let k=0;k<nS;k++){
@@ -718,6 +719,11 @@ function render(){
   const ra=resample(A,len),rb=B?resample(B,len):null;
   T.ra=ra;T.rb=rb;
   T.delta=rb?Float64Array.from(ra.t,(t,i)=>rb.t[i]-t):null;
+  // An ideal lap takes purple, as the best times do in the sector table
+  const tv=$("v-tele").style;
+  A.virtual?tv.setProperty("--a","var(--ideal)"):tv.removeProperty("--a");
+  B&&B.virtual?tv.setProperty("--b","var(--ideal)"):tv.removeProperty("--b");
+  buildCharts();
   $("teleFind").innerHTML=`<span class="la">${esc(lapName(A))}</span>`+(B?` – <span class="lb">${esc(lapName(B))}</span>`:"");
   renderStats(A,B,ra,rb);renderSectors(A,len);renderZoomBar();setView(T.view);
 }
@@ -755,14 +761,60 @@ function renderSectors(A,len){
 }
 
 // --- Charts --------------------------------------------------------------
-const PANELS=[
-  {id:"cSpeed",label:"Speed km/h",keys:["speed"],h:190},
-  {id:"cDelta",label:"Delta s (B − A)",delta:true,h:110},
-  {id:"cThr",label:"Throttle %",keys:["thr"],h:90,min:0,max:100},
-  {id:"cBrk",label:"Front brake bar",keys:["fb"],h:90,min:0},
-  {id:"cGear",label:"Gear",keys:["gear"],h:80,min:0,step:true},
-  {id:"cLat",label:"Lateral G",keys:["lat"],h:90}
+// Speed and delta stay on top; the rest are grouped in tabs so the page stays readable.
+// A panel reads one channel (key) or derives a series from a lap (calc); panels with no
+// data for the laps shown are left out, and so are tabs with nothing to show.
+const FIXED=[
+  {id:"cSpeed",label:"Speed km/h",short:"Speed",key:"speed",cls:"h-speed",f:0},
+  {id:"cDelta",label:"Delta s (B − A)",delta:true,cls:"h-delta"}
 ];
+const avg3=(r,a,b,c)=>r[a]&&r[b]&&r[c]?Float64Array.from(r[a],(v,i)=>(v+r[b][i]+r[c][i])/3):null;
+const GROUPS=[
+  {id:"riding",label:"Riding",panels:[
+    {id:"cThr",label:"Throttle %",short:"Throttle",key:"thr",min:0,max:100,f:0},
+    {id:"cBrk",label:"Front brake bar",short:"Brake",key:"fb",min:0,f:1},
+    {id:"cGear",label:"Gear",short:"Gear",key:"gear",min:0,step:true,cls:"h-gear",f:0},
+    {id:"cLat",label:"Lateral G",short:"Lat G",key:"lat",f:2}]},
+  {id:"rider",label:"Rider & chassis",panels:[
+    {id:"cLean",label:"Lean angle °",short:"Lean",key:"lean",f:0},
+    {id:"cSteer",label:"Steering °",short:"Steer",key:"steer",f:1},
+    {id:"cLon",label:"Longitudinal G",short:"Lon G",key:"lon",f:2},
+    {id:"cRbrk",label:"Rear brake bar",short:"Rear brake",key:"rb",min:0,f:1},
+    {id:"cFsus",label:"Front suspension % of travel",short:"Front susp",key:"fsusp",f:0},
+    {id:"cRsus",label:"Rear suspension % of travel",short:"Rear susp",key:"rsusp",f:0},
+    {id:"cPitch",label:"Pitch ° (wheelie / stoppie)",short:"Pitch",key:"pitch",f:1}]},
+  {id:"elec",label:"Electronics",panels:[
+    {id:"cCut",label:"Throttle cut % (asked − applied)",short:"Cut",calc:r=>r.inthr&&r.thr?Float64Array.from(r.inthr,(v,i)=>Math.max(0,v-r.thr[i])):null,min:0,f:0},
+    {id:"cSlip",label:"Rear wheel slip %",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?(v*3.6-r.speed[i])/r.speed[i]*100:0):null,f:1},
+    {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0},
+    {id:"cClutch",label:"Clutch % (0 = engaged)",short:"Clutch",key:"clutch",min:0,max:100,f:0}]},
+  {id:"tyres",label:"Tyres & engine",panels:[
+    {id:"cTyreF",label:"Front tyre tread °C (average)",short:"Front tyre",calc:r=>avg3(r,"tfl","tfm","tfr"),f:0},
+    {id:"cTyreR",label:"Rear tyre tread °C (average)",short:"Rear tyre",calc:r=>avg3(r,"trl","trm","trr"),f:0},
+    {id:"cEng",label:"Engine °C",short:"Engine",key:"eng",f:0},
+    {id:"cWat",label:"Water °C",short:"Water",key:"wat",f:0},
+    {id:"cFuel",label:"Fuel l",short:"Fuel",key:"fuel",f:2}]}
+];
+// Series of a panel for one resampled lap, cached on the lap
+function seriesOf(p,r){
+  if(!r)return null;
+  if(p.key)return r[p.key]&&r[p.key].some(v=>v!==0)?r[p.key]:null;
+  r.calc??={};
+  if(!(p.id in r.calc))r.calc[p.id]=p.calc(r);
+  const v=r.calc[p.id];return v&&v.some(x=>x!==0)?v:null;
+}
+let PANELS=[...FIXED];
+// Rebuilds the chart stack for the active tab with the panels the laps have data for
+function buildCharts(){
+  const has=p=>seriesOf(p,T.ra)||seriesOf(p,T.rb);
+  const groups=GROUPS.filter(g=>g.panels.some(has));
+  if(!groups.some(g=>g.id===T.group))T.group=groups[0]?groups[0].id:null;
+  const g=groups.find(x=>x.id===T.group);
+  PANELS=[...FIXED,...(g?g.panels.filter(has):[])];
+  $("charts").innerHTML=FIXED.map(p=>`<svg id="${p.id}" class="chart ${p.cls}"></svg>`).join("")
+    +`<div class="ctabs" id="chartTabs" role="group" aria-label="Chart group">${groups.map(x=>`<button data-g="${x.id}" aria-pressed="${x.id===T.group}">${x.label}</button>`).join("")}</div>`
+    +PANELS.slice(FIXED.length).map(p=>`<svg id="${p.id}" class="chart ${p.cls||"h-mid"}"></svg>`).join("");
+}
 const ML=46,MR=10;
 // Visible stretch of the lap as resampled indices [g0, g1]
 function viewRange(){
@@ -784,8 +836,9 @@ function drawPanel(p){
   const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
   // When zoomed, the delta restarts at zero so it shows what is gained or lost inside the stretch
   const base=p.delta&&T.delta&&zoomed()?T.delta[g0]:0;
-  const series=p.delta?(T.delta?[{v:T.delta,c:"var(--ink)"}]:[]):[...(rb?[{v:rb[p.keys[0]],c:"var(--b)"}]:[]),{v:ra[p.keys[0]],c:"var(--a)"}];
-  if(!series.length||!series[0].v){svg.innerHTML="";return}
+  const sa=p.delta?null:seriesOf(p,ra),sb=p.delta?null:seriesOf(p,rb);
+  const series=p.delta?(T.delta?[{v:T.delta,c:"var(--ink)"}]:[]):[...(sb?[{v:sb,c:"var(--b)"}]:[]),...(sa?[{v:sa,c:"var(--a)"}]:[])];
+  if(!series.length){svg.innerHTML="";return}
   let lo=p.min??Infinity,hi=p.max??-Infinity;
   series.forEach(s=>{for(let i=g0;i<=g1;i++){const v=s.v[i]-base;if(p.min==null)lo=Math.min(lo,v);if(p.max==null)hi=Math.max(hi,v)}});
   if(p.delta){const m=Math.max(Math.abs(lo),Math.abs(hi),.05);lo=-m;hi=m}
@@ -801,7 +854,7 @@ function drawPanel(p){
   const zero=p.delta?`<line x1="${ML}" x2="${W-MR}" y1="${Y(0)}" y2="${Y(0)}" class="zl"/>`:"";
   // Distance axis under the last chart: km on the full lap, metres when zoomed
   let xl="";
-  if(p.id==="cLat"){
+  if(p===PANELS[PANELS.length-1]){
     const m0=g0*STEP,m1=g1*STEP,step=niceStep((m1-m0)/(W<520?4:8));
     for(let m=Math.ceil(m0/step)*step;m<=m1;m+=step){const lab=step>=1000?(m/1000)+" km":m>=1000?(m/1000).toFixed(step>=100?1:2)+" km":m+" m";xl+=`<text x="${X(m/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${lab}</text>`}
   }
@@ -958,11 +1011,10 @@ function setCursor(i){
   PANELS.forEach(p=>{const svg=$(p.id),l=$(p.id+"-cur");if(!l)return;const [g0,g1]=viewRange(),x=i<g0||i>g1?-9:ML+(i-g0)/Math.max(1,g1-g0)*(svg.clientWidth-ML-MR);l.setAttribute("x1",x);l.setAttribute("x2",x)});
   const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
   const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
+  // Values at the cursor for every chart on screen
+  const val=(p,r)=>{const sr=seriesOf(p,r);return sr?sr[i].toFixed(p.f):"—"};
   $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
-    +`<span>Speed <i class="la">${v(a,"speed",x=>x.toFixed(0))}</i> <i class="lb">${v(b,"speed",x=>x.toFixed(0))}</i></span>`
-    +`<span>Gear <i class="la">${v(a,"gear",x=>x)}</i> <i class="lb">${v(b,"gear",x=>x)}</i></span>`
-    +`<span>Throttle <i class="la">${v(a,"thr",x=>x.toFixed(0))}</i> <i class="lb">${v(b,"thr",x=>x.toFixed(0))}</i></span>`
-    +`<span>Brake <i class="la">${v(a,"fb",x=>x.toFixed(1))}</i> <i class="lb">${v(b,"fb",x=>x.toFixed(1))}</i></span>`
+    +PANELS.filter(p=>!p.delta).map(p=>`<span>${p.short} <i class="la">${val(p,a)}</i>${b?` <i class="lb">${val(p,b)}</i>`:""}</span>`).join("")
     +(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
 }
 
@@ -980,6 +1032,7 @@ $("v-tele").addEventListener("dragover",e=>e.preventDefault());
 $("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
 $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
+$("charts").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){T.group=b.dataset.g;buildCharts();drawAll()}});
 $("mapTabs").onclick=e=>{const b=e.target.closest("[data-map]");if(b){T.mapMode=b.dataset.map;drawMap();setCursor(T.cursor)}};
 $("mapLap").onclick=e=>{const b=e.target.closest("[data-lap]");if(b){T.mapLap=b.dataset.lap;drawMap();setCursor(T.cursor)}};
 $("zoneList").onclick=e=>{const r=e.target.closest("tr[data-i]");if(!r)return;
