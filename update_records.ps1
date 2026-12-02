@@ -76,6 +76,13 @@ function Read-Shared([string]$path, [Text.Encoding]$enc) {
 
 # Sessions from the gpbstats plugin: <stamp>.jsonl (official times) + <stamp>.csv (telemetry)
 $statsDir = Join-Path $gpbDocs 'gpbstats'
+# A custom output_folder in gpbstats.ini is honoured when the viewer sits inside the
+# GP Bikes folder (next to "plugins"), as the README suggests
+$pluginIni = Join-Path (Split-Path $here -Parent) 'plugins\gpbstats.ini'
+if (Test-Path $pluginIni) {
+    $m = Select-String -Path $pluginIni -Pattern '^\s*output_folder\s*=\s*(.+?)\s*$' | Select-Object -First 1
+    if ($m) { $statsDir = $m.Matches[0].Groups[1].Value }
+}
 $candidates = New-Object System.Collections.Generic.List[object]
 $runStarts = New-Object System.Collections.Generic.List[datetime]
 foreach ($jsonl in (Get-ChildItem -Path $statsDir -Filter '*.jsonl' -File -ErrorAction SilentlyContinue)) {
