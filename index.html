@@ -120,7 +120,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 .chart .cur{stroke:var(--ink);stroke-width:1;opacity:.6}
 .mapbox{position:sticky;top:12px;border:1px solid var(--line);background:var(--panel)}
 #tMap{display:block;width:100%;height:clamp(300px,42vh,720px)}
-.h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}
+.h-speed{height:clamp(190px,24vh,420px)}.h-delta{height:clamp(110px,13vh,240px)}.h-mid{height:clamp(90px,10vh,190px)}.h-gear{height:clamp(80px,8vh,150px)}.h-lanes{height:clamp(96px,10vh,150px)}
 #tMap .ax{fill:var(--dim);font:11px "IBM Plex Mono",monospace}
 #tMap .sdot{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
 #tMap .mcur{fill:var(--ink);stroke:var(--bg);stroke-width:2}
@@ -441,41 +441,20 @@ function splitCsvLine(l){
     else if(c==='"')q=true;else if(c===','){out.push(cur);cur=""}else cur+=c}
   out.push(cur);return out;
 }
-// The telemetry plugin stamps samples with a fixed step, and its clock drifts from game
-// time in steps of a few percent during a session. The bike's position and speed are
-// still right, so real time per sample is rebuilt from them: over a +-10 s window,
-// distance travelled on the map divided by speed x logged time gives the clock error.
-// Rewrites col.Time in place (raw values kept in col.RawTime) and returns a function
-// mapping a raw timestamp (e.g. a beacon) onto the corrected axis, or null if the
-// file has no position channels.
-function fixClock(col){
-  const t=col.Time,x=col.PosX,y=col.PosY,v=col.Speed;
-  if(!t||!x||!y||!v||t.length<2)return null;
-  const n=t.length,cp=new Float64Array(n+1),cv=new Float64Array(n+1);
-  for(let i=0;i<n;i++){
-    let p=0,q=0;
-    if(i+1<n&&v[i]>40){
-      const step=Math.hypot(x[i+1]-x[i],y[i+1]-y[i]),exp=v[i]/3.6*(t[i+1]-t[i]);
-      // Slow running is too noisy, and teleports (crash resets) are not movement
-      if(step<exp*3){p=step;q=exp}
-    }
-    cp[i+1]=cp[i]+p;cv[i+1]=cv[i]+q;
+// GP Bikes keeps on-track time as a 32-bit float that grows by one 2 ms physics step
+// at a time. Below 256 s every step lands exactly; from 256 s each one is stored about
+// 0.71% too long and from 1024 s 2.34% too short, because of float rounding. Both
+// plugins stamp samples with that clock, so laps looked up to 3 s off. This undoes it:
+// within each power-of-two band the stored step is fixed, so real time is piecewise linear.
+const STEP_S=0.002;
+function gameTime(rec){
+  if(!(rec>1))return rec;
+  let tr=1;
+  for(let e=0;;e++){
+    const lo=2**e,hi=2**(e+1),ulp=2**(e-23),step=Math.round(STEP_S/ulp)*ulp;
+    if(rec<hi)return tr+(rec-lo)*STEP_S/step;
+    tr+=(hi-lo)*STEP_S/step;
   }
-  const H=10,fixed=new Float64Array(n);fixed[0]=t[0];
-  let lo=0,hi=0,ratio=1;
-  for(let i=0;i+1<n;i++){
-    while(t[lo]<t[i]-H)lo++;
-    while(hi<n&&t[hi]<=t[i]+H)hi++;
-    const p=cp[hi]-cp[lo],q=cv[hi]-cv[lo];
-    // Need a few hundred metres at speed to trust the ratio; otherwise keep the last one
-    if(q>200)ratio=p/q;
-    fixed[i+1]=fixed[i]+(t[i+1]-t[i])*ratio;
-  }
-  col.RawTime=t;col.Time=fixed;
-  return bt=>{
-    let a=0,b=n-1;while(a<b){const m=(a+b)>>1;t[m]<bt?a=m+1:b=m}
-    return fixed[a]+(bt-t[a]);
-  };
 }
 
 function parseSession(name,text){
@@ -494,9 +473,9 @@ function parseSession(name,text){
     for(let k=0;k<n;k++)data[k].push(+p[k]);
   }
   const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(data[k]));
-  let beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0);
-  const fix=fixClock(col);
-  if(fix)beacons=beacons.map(fix);
+  // Beacons and samples share the game's clock: both get the same correction
+  const beacons=(meta["Beacon Markers"]||"").split(",").map(Number).filter(x=>x>0).map(gameTime);
+  col.RawTime=col.Time;col.Time=Float64Array.from(col.Time,gameTime);
   const s={name,venue:meta.Venue||"?",vehicle:meta.Vehicle||"?",date:meta.Date||"",time:meta.Time||"",rate:+meta["Sample Rate"]||0,col,laps:[]};
   const t=col.Time;
   const idx=bt=>{let lo=0,hi=t.length-1;while(lo<hi){const m=(lo+hi)>>1;t[m]<bt?lo=m+1:hi=m}return lo};
@@ -511,7 +490,7 @@ function parseSession(name,text){
 
 // Distance the bike really covered (speed x time) against the track position reached.
 // A full lap sits near 1 (the racing line is a little shorter than the centreline);
-// well below it, the track was cut (clock drift is already removed by then).
+// well below it, the track was cut.
 // Checked per quarter of the lap: shorter stretches vary too much with the line taken.
 function markShort(s){
   const col=s.col,t=col.Time;
@@ -525,12 +504,13 @@ function markShort(s){
 
 // Files from the gpbstats plugin: a JSON Lines log of the event (official lap and
 // split times, each with the on-track time "t" at which it happened) and a CSV with
-// the same columns as the built-in plugin plus Run and Lap. The game's on-track clock
-// can run a little fast (after cutting the track it was seen 0.7% off), so the
-// telemetry time is pinned to the official times at every split and finish line.
+// the same columns as the built-in plugin plus Run and Lap. Times go through gameTime,
+// then are pinned to the official times at every split and finish line, which leaves
+// only the 20 ms sampling to absorb.
 // Returns one session per run (the on-track clock restarts each time the bike goes out).
 function parseGpbstats(name,events,text){
   const ev=events.split(/\r?\n/).filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(Boolean);
+  ev.forEach(e=>{if(typeof e.t==="number")e.t=gameTime(e.t)});
   const head=ev.find(e=>e.type==="event");
   const lines=text.split(/\r?\n/),cols=(lines[0]||"").split(",");
   if(!head||cols.indexOf("Run")<0||cols.indexOf("Distance")<0)return [];
@@ -540,7 +520,7 @@ function parseGpbstats(name,events,text){
   const out=[];
   ev.filter(e=>e.type==="run").forEach(run=>{
     const rr=rows.filter(p=>p[R]===run.run);if(rr.length<2)return;
-    const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(rr,p=>p[k]));
+    const col={};cols.forEach((c,k)=>col[c]=Float64Array.from(rr,p=>c==="Time"?gameTime(p[k]):p[k]));
     const raw=col.Time,D=col.Distance;
     // Finish-line crossing near a raw time: where Distance wraps, interpolated between samples
     const crossing=near=>{
@@ -596,7 +576,8 @@ function parseGpbstats(name,events,text){
     laps.forEach(l=>{
       const t0=l.start[1],t1=l.end[1];
       const tr=traps.find(e=>e.t>l.start[0]&&e.t<=l.end[0]);
-      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
+      const crash=ev.some(e=>e.type==="crash"&&e.run===run.run&&e.t>l.start[0]&&e.t<=l.end[0]);
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,crash,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
         trap:tr?{kmh:tr.kmh,d:tr.d}:null});
     });
     markShort(s);
@@ -753,7 +734,7 @@ function renderSectors(A,len){
   $("secHead").innerHTML=`<tr><th>Lap</th><th>Bike</th>${best.map((_,k)=>`<th class="n">S${k+1}</th>`).join("")}<th class="n">Lap</th><th class="n">Gap</th><th>Use</th></tr>`;
   // Laps in the order they were ridden: session start, then lap number
   $("secBody").innerHTML=rows.sort((x,y)=>stamp(x.l.s)-stamp(y.l.s)||x.l.n-y.l.n).map(({l,s})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
+    <td>L${l.n} <span class="tag">${esc(l.s.date+" "+l.s.time)}</span>${l.short?` <span class="short" title="In part of this lap the bike covered as little as ${(Math.min(...l.cover)*100).toFixed(1)}% of the distance: part of the track was cut.">short</span>`:""}${l.crash?` <span class="short" title="The rider fell during this lap">crash</span>`:""}</td><td>${esc(l.s.vehicle)}</td>
     ${s.map((v,k)=>`<td class="n${shortSectors(l,nS)[k]?" sh":v===best[k]?" pb":v===own[l.s.vehicle].bs[k]?" ob":""}${isNaN(v)?" cut":""}"${isNaN(v)?' title="Track position jumped ahead: part of this sector was cut"':""}>${isNaN(v)?"cut":v.toFixed(3)}</td>`).join("")}
     <td class="n${l.time===bestLap?" pb":l.time===own[l.s.vehicle].lap?" ob":""}">${fmt(l.time)}</td><td></td>
     <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`).join("")
@@ -784,6 +765,7 @@ const GROUPS=[
     {id:"cRsus",label:"Rear suspension % of travel",short:"Rear susp",key:"rsusp",f:0},
     {id:"cPitch",label:"Pitch ° (wheelie / stoppie)",short:"Pitch",key:"pitch",f:1}]},
   {id:"elec",label:"Electronics",panels:[
+    {id:"cEcu",label:"Aids at work",short:"Aids",lanes:[["TC","TC",1],["EB","Engine brake",2],["AW","Anti-wheelie",4]],key:"ecu",cls:"h-lanes"},
     {id:"cCut",label:"Throttle cut % (asked − applied)",short:"Cut",calc:r=>r.inthr&&r.thr?Float64Array.from(r.inthr,(v,i)=>Math.max(0,v-r.thr[i])):null,min:0,f:0},
     {id:"cSlip",label:"Rear wheel slip %",short:"Slip",calc:r=>r.rw?Float64Array.from(r.rw,(v,i)=>r.speed[i]>20?(v*3.6-r.speed[i])/r.speed[i]*100:0):null,f:1},
     {id:"cRpm",label:"Engine rpm",short:"Rpm",key:"rpm",f:0},
@@ -831,8 +813,30 @@ function trapIndex(venue){
 }
 // Index of a lap's top speed
 const topIndex=r=>{let m=0;for(let i=1;i<r.speed.length;i++)if(r.speed[i]>r.speed[m])m=i;return m};
+// One lane per ECU aid (bit of the ECU state): where it acts, lap A on top, lap B below
+function drawLanes(p,svg){
+  const W=svg.clientWidth,H=svg.clientHeight,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
+  const X=i=>ML+(i-g0)/span*(W-ML-MR),lh=(H-40)/p.lanes.length;
+  const laps=[[seriesOf(p,T.ra),"var(--a)",0],[seriesOf(p,T.rb),"var(--b)",1]].filter(x=>x[0]);
+  let out="";
+  // Lanes start under the panel title
+  p.lanes.forEach(([abbr,,bit],k)=>{
+    const y0=22+k*lh;
+    out+=`<text x="${ML-6}" y="${(y0+lh/2+4).toFixed(1)}" class="ax" text-anchor="end">${abbr}</text><line x1="${ML}" x2="${W-MR}" y1="${(y0+lh).toFixed(1)}" y2="${(y0+lh).toFixed(1)}" class="gl"/>`;
+    laps.forEach(([v,c,row])=>{
+      const y=y0+2+row*(lh-4)/2,h=(lh-4)/2-1;
+      // Runs of consecutive samples with the bit set become one bar
+      for(let i=g0;i<=g1;i++){if(!(v[i]&bit))continue;let j=i;while(j<g1&&(v[j+1]&bit))j++;
+        out+=`<rect x="${X(i).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1.5,X(j)-X(i)).toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"/>`;i=j}
+    });
+  });
+  svg.innerHTML=out+`<text x="${ML+6}" y="16" class="pl">${p.label} (TC traction control · EB engine brake · AW anti-wheelie)</text>`
+    +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
+    +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
+}
 function drawPanel(p){
   const svg=$(p.id);if(!svg||!T.ra)return;
+  if(p.lanes){drawLanes(p,svg);return}
   const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
   // When zoomed, the delta restarts at zero so it shows what is gained or lost inside the stretch
   const base=p.delta&&T.delta&&zoomed()?T.delta[g0]:0;
@@ -1012,7 +1016,9 @@ function setCursor(i){
   const m=$("mapCur");if(m&&T.mapP){const [x,y]=T.mapP(i);m.setAttribute("cx",x);m.setAttribute("cy",y)}
   const a=T.ra,b=T.rb,v=(r,k,f)=>r&&r[k]?f(r[k][i]):"—";
   // Values at the cursor for every chart on screen
-  const val=(p,r)=>{const sr=seriesOf(p,r);return sr?sr[i].toFixed(p.f):"—"};
+  const val=(p,r)=>{const sr=seriesOf(p,r);if(!sr)return "—";
+    if(p.lanes)return p.lanes.filter(l=>sr[i]&l[2]).map(l=>l[0]).join("+")||"none";
+    return sr[i].toFixed(p.f)};
   $("teleRead").innerHTML=`<b>${(i*STEP).toFixed(0)} m</b>`
     +PANELS.filter(p=>!p.delta).map(p=>`<span>${p.short} <i class="la">${val(p,a)}</i>${b?` <i class="lb">${val(p,b)}</i>`:""}</span>`).join("")
     +(T.delta?`<span>Delta <i>${sgn(T.delta[i])}</i></span>`:"");
