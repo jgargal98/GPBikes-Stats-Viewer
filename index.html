@@ -423,7 +423,11 @@ function render(){
 $("tab-track").onclick=()=>{st.view="track";render()};
 $("tab-duel").onclick=()=>{st.view="duel";render()};
 $("tab-tele").onclick=()=>{st.view="tele";render()};
-$("track").onchange=e=>{st.track=e.target.value;st.cat="All";render()};
+// The Track tab and the telemetry track picker follow each other when the names match
+// (records.ini and the plugin spell them differently, so case is ignored)
+const sameTrack=window.sameTrack=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+window.GPBRecords={pickTrack(name){const m=tracks().find(t=>sameTrack(t,name));if(m&&m!==st.track){st.track=m;st.cat="All"}}};
+$("track").onchange=e=>{st.track=e.target.value;st.cat="All";window.GPBTele&&window.GPBTele.pickTrack(st.track);render()};
 $("bikeA").onchange=e=>{st.a=e.target.value;render()};
 $("bikeB").onchange=e=>{st.b=e.target.value;render()};
 $("chips").onclick=e=>{const b=e.target.closest("[data-cat]");if(b){st.cat=b.dataset.cat;render()}};
@@ -762,9 +766,9 @@ const lapName=l=>l.virtual?`${l.s.vehicle} ideal`:`${l.s.vehicle} L${l.n}`;
 const lapLabel=l=>`${l.s.vehicle} · ${l.s.date} ${l.s.time} · L${l.n} · ${fmt(l.time)}`;
 // Session start as a sortable number (the file stores MM/DD/YY and hh:mm:ss)
 const stamp=s=>{const [m,d,y]=(s.date||"").split("/").map(Number),[h,mi,se]=(s.time||"").split(":").map(Number);return ((((y||0)*100+(m||0))*100+(d||0))*100+(h||0))*10000+(mi||0)*100+(se||0)};
-// Tracks with telemetry, most recently ridden first
+// Tracks with at least one timed lap of telemetry, most recently ridden first
 function teleTracks(){
-  const last={};T.sessions.forEach(s=>{const k=stamp({date:s.evDate,time:s.evTime});if(!(s.venue in last)||k>last[s.venue])last[s.venue]=k});
+  const last={};T.sessions.filter(s=>s.laps.length).forEach(s=>{const k=stamp({date:s.evDate,time:s.evTime});if(!(s.venue in last)||k>last[s.venue])last[s.venue]=k});
   return Object.keys(last).sort((a,b)=>last[b]-last[a]);
 }
 function pickDefaults(){
@@ -1306,7 +1310,11 @@ $("teleFile").onchange=e=>addFiles([...e.target.files]);
 $("v-tele").addEventListener("dragover",e=>e.preventDefault());
 $("v-tele").addEventListener("drop",e=>{e.preventDefault();addFiles([...e.dataTransfer.files])});
 // Another track: start again from its best lap, with the full lap in view
-$("teleTrack").onchange=e=>{T.venue=e.target.value;T.a=T.b=null;T.view=null;T.zoomSec=null;render()};
+function pickTrack(name){
+  const v=teleTracks().find(t=>window.sameTrack(t,name));
+  if(v&&v!==T.venue){T.venue=v;T.a=T.b=null;T.view=null;T.zoomSec=null}
+}
+$("teleTrack").onchange=e=>{pickTrack(e.target.value);window.GPBRecords&&window.GPBRecords.pickTrack(T.venue);render()};
 $("lapA").onchange=e=>{T.a=e.target.value;render()};
 $("lapB").onchange=e=>{T.b=e.target.value;render()};
 $("charts").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(b){T.group=b.dataset.g;buildCharts();drawAll()}});
@@ -1370,7 +1378,7 @@ if(Array.isArray(window.GPB_TELEMETRY))window.GPB_TELEMETRY.forEach(f=>{
   if(f.events!=null)T.sessions.push(...parseGpbstats(f.name,f.events,f.text));
   else{const s=parseSession(f.name,f.text);if(s)T.sessions.push(s)}
 });
-window.GPBTele={render};
+window.GPBTele={render,pickTrack};
 // Telemetry is the opening view: the main script already drew the page before this one loaded
 if(!$("v-tele").hidden)render();
 }
