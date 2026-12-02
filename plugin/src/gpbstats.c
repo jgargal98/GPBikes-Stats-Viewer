@@ -298,7 +298,8 @@ static void open_session(void)
 	/* Same names and units as GP Bikes' own telemetry CSV, so the viewer can reuse its parser */
 	puts_(&header, "Run,Lap,Time,Distance,PosX,PosY,Speed,Engine,Gear,Throttle,FrontBrake,RearBrake,Steer,LatAcc,LonAcc,"
 	               "InputThrottle,Clutch,Lean,Pitch,PosZ,FrontSusp,RearSusp,FrontWheel,RearWheel,MatF,MatR,"
-	               "CylHeadTemp,WaterTemp,Fuel,TyreFL,TyreFM,TyreFR,TyreRL,TyreRM,TyreRR,TC,EB,AW,ECU,Crashed,PitLim");
+	               "CylHeadTemp,WaterTemp,Fuel,TyreFL,TyreFM,TyreFR,TyreRL,TyreRM,TyreRR,TC,EB,AW,ECU,Crashed,PitLim,"
+	               "InputFrontBrake,InputRearBrake");
 	write_line(g_csv, &header);
 	g_run = g_lap = 0;
 	g_time = 0;
@@ -478,7 +479,7 @@ __declspec(dllexport) int Startup(char *save_path)
 	else { rate = 10; code = GPB_TELEMETRY_10HZ; }
 
 	put_now(&l, 0);
-	puts_(&l, g_enabled ? " gpbstats 1.0 loaded: " : " gpbstats 1.0 loaded but disabled in gpbstats.ini");
+	puts_(&l, g_enabled ? " gpbstats 1.1 loaded: " : " gpbstats 1.1 loaded but disabled in gpbstats.ini");
 	if (g_enabled) {
 		put_int(&l, rate);
 		puts_(&l, " Hz, writing to ");
@@ -511,7 +512,7 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	g_susp_max[0] = e.m_afSuspMaxTravel[0];
 	g_susp_max[1] = e.m_afSuspMaxTravel[1];
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 1.0\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 1.1\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -718,6 +719,9 @@ __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float 
 	put(&l, ','); put_int(&l, b.m_iECUState);
 	put(&l, ','); put_int(&l, b.m_iCrashed);
 	put(&l, ','); put_int(&l, b.m_iPitLimiter);
+	/* Brake levers as the rider pulls them (0-100%), to set against the line pressure above */
+	put_csv_float(&l, b.m_fFrontBrake * 100.0f, 1);
+	put_csv_float(&l, b.m_fRearBrake * 100.0f, 1);
 	buffer_csv(&l);
 	log_changes(&b);
 }

@@ -49,7 +49,7 @@ Written to the output folder (by default `Documents\PiBoSo\GP Bikes\gpbstats\`):
   `PosZ` (height, m), `FrontSusp` / `RearSusp` (% of travel), `FrontWheel` / `RearWheel` (m/s),
   `MatF` / `MatR` (surface under each wheel; 0 = in the air), `CylHeadTemp` / `WaterTemp` (C), `Fuel` (l),
   `TyreFL` ... `TyreRR` (tread temperature left / middle / right, C), `TC` / `EB` / `AW` (ECU levels),
-  `ECU` (bit 1 TC active, bit 2 engine braking active, bit 3 anti-wheeling active), `Crashed`, `PitLim`.
+  `ECU` (bit 1 TC active, bit 2 engine braking active, bit 3 anti-wheeling active), `Crashed`, `PitLim`, and from 1.1 `InputFrontBrake` and `InputRearBrake`: how far the rider pulls each brake lever (%), to compare with the `FrontBrake` and `RearBrake` line pressure.
 - `gpbstats.log`: settings in use, sessions deleted, and any mismatch between the game's data
   structures and the ones the plugin expects.
 
