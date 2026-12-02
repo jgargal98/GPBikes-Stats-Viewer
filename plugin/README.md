@@ -3,22 +3,36 @@
 A GP Bikes plugin that records what the built-in telemetry plugin cannot:
 official lap and split times straight from the game.
 
-Work in progress, built in small phases:
+What it records, per event (track and bike loaded):
 
-- **1a:** official lap times, invalid flag, splits, event and session info.
-- **1b:** telemetry at 50 Hz stamped with the game's real on-track time.
-- **1c:** speed trap readings with where they happened, and the riders in the event.
-- **1d:** more telemetry channels and events (crash, pit limiter, ECU setting changes).
-- **2 (current):** the track centre line.
+- official lap and split times, the invalid flag and best-lap marks;
+- telemetry at 50 Hz (configurable) stamped with the game's on-track clock;
+- speed trap readings, crashes, pit limiter use and ECU setting changes;
+- the track centre line.
 
 ## Install
 
-Copy `gpbstats64.dlo` into the `plugins` folder of the GP Bikes installation.
-It runs alongside `telemetry64.dlo`.
+1. Download `gpbstats.zip` from the [latest release](https://github.com/jgargal98/GPBikes-Stats-Viewer/releases/latest).
+2. Copy the contents of its `plugins` folder (`gpbstats64.dlo` and `gpbstats.ini`) into the
+   `plugins` folder of the GP Bikes installation. It runs alongside `telemetry64.dlo`.
+
+## Settings
+
+`gpbstats.ini`, next to the DLL. Every key is optional; without the file the defaults apply.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `enabled` | `1` | `0` loads the plugin but records nothing |
+| `sample_rate` | `50` | Telemetry samples per second: 100, 50, 20 or 10 (other values round down) |
+| `keep_sessions` | `0` | Sessions to keep; older ones are deleted when the game starts. `0` keeps all |
+| `output_folder` | empty | Where to write sessions; empty means `Documents\PiBoSo\GP Bikes\gpbstats`. Use a full path whose parent exists |
+
+The viewer's launcher reads `output_folder` from `plugins\gpbstats.ini` when the viewer folder sits
+inside the GP Bikes folder.
 
 ## Output
 
-Written to `Documents\PiBoSo\GP Bikes\gpbstats\`:
+Written to the output folder (by default `Documents\PiBoSo\GP Bikes\gpbstats\`):
 
 - `YYYY-MM-DD_hh-mm-ss.jsonl`: one file per event (track and bike loaded), one JSON record per line:
   `event`, `run` (bike goes on track), `split`, `lap` (`timeMs`, `invalid`, `best`), `speed` (speed trap,
@@ -36,7 +50,7 @@ Written to `Documents\PiBoSo\GP Bikes\gpbstats\`:
   `MatF` / `MatR` (surface under each wheel; 0 = in the air), `CylHeadTemp` / `WaterTemp` (C), `Fuel` (l),
   `TyreFL` ... `TyreRR` (tread temperature left / middle / right, C), `TC` / `EB` / `AW` (ECU levels),
   `ECU` (bit 1 TC active, bit 2 engine braking active, bit 3 anti-wheeling active), `Crashed`, `PitLim`.
-- `gpbstats.log`: load/unload messages and any mismatch between the game's data
+- `gpbstats.log`: settings in use, sessions deleted, and any mismatch between the game's data
   structures and the ones the plugin expects.
 
 ## Build
@@ -47,6 +61,8 @@ the DLL is freestanding and only imports kernel32.
 ```sh
 plugin/build.sh
 ```
+
+GitHub Actions builds it on every change to the plugin; pushing a `v*` tag publishes a release.
 
 ## Credits
 

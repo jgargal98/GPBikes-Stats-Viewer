@@ -7,6 +7,8 @@
  * document behind) and a CSV with telemetry at 50 Hz. Problems go to
  * gpbstats\gpbstats.log.
  *
+ * Settings come from gpbstats.ini next to the DLL (see config/gpbstats.ini).
+ *
  * Built freestanding (no C runtime): only kernel32 is imported, so the DLL
  * needs nothing installed on the player's machine.
  */
@@ -36,6 +38,23 @@ __declspec(dllimport) HANDLE __stdcall CreateFileA(const char *name, DWORD acces
 __declspec(dllimport) BOOL __stdcall WriteFile(HANDLE file, const void *buf, DWORD len, DWORD *written, void *overlapped);
 __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE h);
 __declspec(dllimport) void __stdcall GetLocalTime(SYSTEMTIME *st);
+__declspec(dllimport) DWORD __stdcall GetModuleFileNameA(HANDLE module, char *name, DWORD size);
+__declspec(dllimport) unsigned int __stdcall GetPrivateProfileIntA(const char *app, const char *key, int def, const char *file);
+__declspec(dllimport) DWORD __stdcall GetPrivateProfileStringA(const char *app, const char *key, const char *def, char *out, DWORD size, const char *file);
+
+typedef struct { DWORD lo, hi; } FILETIME;
+typedef struct
+{
+	DWORD dwFileAttributes;
+	FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
+	DWORD nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;
+	char cFileName[260];
+	char cAlternateFileName[14];
+} WIN32_FIND_DATAA;
+__declspec(dllimport) HANDLE __stdcall FindFirstFileA(const char *pattern, WIN32_FIND_DATAA *data);
+__declspec(dllimport) BOOL __stdcall FindNextFileA(HANDLE find, WIN32_FIND_DATAA *data);
+__declspec(dllimport) BOOL __stdcall FindClose(HANDLE find);
+__declspec(dllimport) BOOL __stdcall DeleteFileA(const char *name);
 
 /* The compiler may emit calls to these for struct copies and zeroing */
 void *memset(void *dst, int c, unsigned long long n)
@@ -53,9 +72,12 @@ void *memcpy(void *dst, const void *src, unsigned long long n)
 }
 int _fltused = 0;
 
+static HANDLE g_module; /* this DLL, to find gpbstats.ini next to it */
+
 BOOL __stdcall DllMain(HANDLE inst, DWORD reason, void *reserved)
 {
-	(void)inst; (void)reason; (void)reserved;
+	(void)reason; (void)reserved;
+	g_module = inst;
 	return 1;
 }
 
@@ -345,23 +367,127 @@ __declspec(dllexport) char *GetModID(void)
 __declspec(dllexport) int GetModDataVersion(void) { return GPB_MOD_DATA_VERSION; }
 __declspec(dllexport) int GetInterfaceVersion(void) { return GPB_INTERFACE_VERSION; }
 
+/* --- Settings -------------------------------------------------------------- */
+
+static int g_enabled = 1;
+
+/* Appends src to dst (capacity cap), keeping it terminated; returns the new length */
+static int append(char *dst, int n, int cap, const char *src)
+{
+	while (*src && n < cap - 1) dst[n++] = *src++;
+	dst[n] = 0;
+	return n;
+}
+
+/* Session stems "YYYY-MM-DD_hh-mm-ss" sort by time as plain strings */
+static int is_stem(const char *name)
+{
+	static const char pat[] = "0000-00-00_00-00-00.jsonl";
+	int i;
+	for (i = 0; pat[i]; i++) {
+		char c = name[i];
+		if (pat[i] == '0' ? (c < '0' || c > '9') : c != pat[i]) return 0;
+	}
+	return name[i] == 0;
+}
+
+/* Keeps the newest `keep` sessions in the output folder and deletes the older
+   .jsonl / .csv pairs. Only files named like the plugin's own are touched */
+#define MAX_STEMS 4096
+static char g_stems[MAX_STEMS][20];
+static void prune_sessions(int keep)
+{
+	char pattern[400], path[400];
+	WIN32_FIND_DATAA fd;
+	HANDLE h;
+	int count = 0, i, j, k, deleted = 0;
+	append(pattern, append(pattern, 0, sizeof pattern, g_dir), sizeof pattern, "*.jsonl");
+	h = FindFirstFileA(pattern, &fd);
+	if (h == INVALID_HANDLE_VALUE) return;
+	do {
+		if (is_stem(fd.cFileName) && count < MAX_STEMS) {
+			for (k = 0; k < 19; k++) g_stems[count][k] = fd.cFileName[k];
+			g_stems[count][19] = 0;
+			count++;
+		}
+	} while (FindNextFileA(h, &fd));
+	FindClose(h);
+	/* Oldest first (insertion sort: a few thousand names at most) */
+	for (i = 1; i < count; i++) {
+		char tmp[20];
+		for (k = 0; k < 20; k++) tmp[k] = g_stems[i][k];
+		for (j = i - 1; j >= 0; j--) {
+			for (k = 0; k < 19 && g_stems[j][k] == tmp[k]; k++) {}
+			if (k == 19 || g_stems[j][k] < tmp[k]) break;
+			for (k = 0; k < 20; k++) g_stems[j + 1][k] = g_stems[j][k];
+		}
+		for (k = 0; k < 20; k++) g_stems[j + 1][k] = tmp[k];
+	}
+	for (i = 0; i < count - keep; i++) {
+		int n = append(path, append(path, 0, sizeof path, g_dir), sizeof path, g_stems[i]);
+		append(path, n, sizeof path, ".jsonl");
+		deleted += DeleteFileA(path) ? 1 : 0;
+		append(path, n, sizeof path, ".csv");
+		DeleteFileA(path);
+	}
+	if (deleted) {
+		Line l = {0};
+		put_now(&l, 0);
+		puts_(&l, " deleted ");
+		put_int(&l, deleted);
+		puts_(&l, " old session(s), keeping the newest ");
+		put_int(&l, keep);
+		write_line(g_log, &l);
+	}
+}
+
+/* Reads gpbstats.ini from the plugins folder (next to this DLL). Every key is
+   optional; a missing file means the defaults */
 __declspec(dllexport) int Startup(char *save_path)
 {
-	char path[400];
-	int n = 0, i;
-	const char *sub = "gpbstats\\";
-	for (i = 0; save_path && save_path[i] && n < (int)sizeof g_dir - 16; i++) g_dir[n++] = save_path[i];
-	if (n && g_dir[n - 1] != '\\' && g_dir[n - 1] != '/') g_dir[n++] = '\\';
-	for (i = 0; sub[i]; i++) g_dir[n++] = sub[i];
-	g_dir[n] = 0;
+	char ini[400], folder[300], path[400];
+	int n, rate, keep, code;
+	Line l = {0};
+
+	n = (int)GetModuleFileNameA(g_module, ini, sizeof ini - 16);
+	while (n > 0 && ini[n - 1] != '\\' && ini[n - 1] != '/') n--;
+	append(ini, n, sizeof ini, "gpbstats.ini");
+
+	g_enabled = GetPrivateProfileIntA("gpbstats", "enabled", 1, ini) != 0;
+	rate = (int)GetPrivateProfileIntA("gpbstats", "sample_rate", 50, ini);
+	keep = (int)GetPrivateProfileIntA("gpbstats", "keep_sessions", 0, ini);
+	GetPrivateProfileStringA("gpbstats", "output_folder", "", folder, sizeof folder, ini);
+
+	/* Output folder: the ini's, or <GP Bikes documents>\gpbstats\ */
+	if (folder[0]) n = append(g_dir, 0, sizeof g_dir - 2, folder);
+	else {
+		n = append(g_dir, 0, sizeof g_dir - 16, save_path ? save_path : "");
+		if (n && g_dir[n - 1] != '\\' && g_dir[n - 1] != '/') n = append(g_dir, n, sizeof g_dir, "\\");
+		n = append(g_dir, n, sizeof g_dir - 2, "gpbstats");
+	}
+	if (n && g_dir[n - 1] != '\\' && g_dir[n - 1] != '/') append(g_dir, n, sizeof g_dir, "\\");
 	CreateDirectoryA(g_dir, 0); /* fails harmlessly if it exists */
 
-	for (n = 0; g_dir[n]; n++) path[n] = g_dir[n];
-	for (i = 0, sub = "gpbstats.log"; sub[i]; i++) path[n++] = sub[i];
-	path[n] = 0;
+	append(path, append(path, 0, sizeof path, g_dir), sizeof path, "gpbstats.log");
 	g_log = open_append(path);
-	log_msg("gpbstats 0.5 loaded (laps, splits, speed trap, events, track, telemetry at 50 Hz)");
-	return GPB_TELEMETRY_50HZ;
+
+	/* The game offers 100, 50, 20 or 10 samples per second; anything else rounds down */
+	if (rate >= 100) { rate = 100; code = GPB_TELEMETRY_100HZ; }
+	else if (rate >= 50) { rate = 50; code = GPB_TELEMETRY_50HZ; }
+	else if (rate >= 20) { rate = 20; code = GPB_TELEMETRY_20HZ; }
+	else { rate = 10; code = GPB_TELEMETRY_10HZ; }
+
+	put_now(&l, 0);
+	puts_(&l, g_enabled ? " gpbstats 1.0 loaded: " : " gpbstats 1.0 loaded but disabled in gpbstats.ini");
+	if (g_enabled) {
+		put_int(&l, rate);
+		puts_(&l, " Hz, writing to ");
+		puts_(&l, g_dir);
+		if (keep > 0) { puts_(&l, ", keeping the newest "); put_int(&l, keep); puts_(&l, " sessions"); }
+	}
+	write_line(g_log, &l);
+	if (g_enabled && keep > 0) prune_sessions(keep);
+	return code;
 }
 
 __declspec(dllexport) void Shutdown(void)
@@ -376,6 +502,8 @@ __declspec(dllexport) void EventInit(void *data, int size)
 {
 	SPluginsGPBBikeEvent_t e;
 	Line l;
+	/* Disabled: no session file is opened, so every other callback writes nothing */
+	if (!g_enabled) return;
 	check_size("EventInit", size, (int)sizeof e);
 	copy_in(&e, (int)sizeof e, data, size);
 	open_session();
@@ -383,7 +511,7 @@ __declspec(dllexport) void EventInit(void *data, int size)
 	g_susp_max[0] = e.m_afSuspMaxTravel[0];
 	g_susp_max[1] = e.m_afSuspMaxTravel[1];
 	begin(&l, "event");
-	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 0.5\"");
+	put_key(&l, "plugin"); puts_(&l, "\"gpbstats 1.0\"");
 	put_key(&l, "rider"); put_str(&l, e.m_szRiderName, 100);
 	put_key(&l, "bikeId"); put_str(&l, e.m_szBikeID, 100);
 	put_key(&l, "bike"); put_str(&l, e.m_szBikeName, 100);
@@ -538,6 +666,7 @@ __declspec(dllexport) void RunTelemetry(void *data, int size, float time, float 
 {
 	SPluginsGPBBikeData_t b;
 	Line l;
+	if (!g_enabled) return;
 	if (size != (int)sizeof b && !g_tele_warned) {
 		check_size("RunTelemetry", size, (int)sizeof b);
 		g_tele_warned = 1;

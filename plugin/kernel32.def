@@ -5,3 +5,10 @@ EXPORTS
     WriteFile
     CloseHandle
     GetLocalTime
+    GetModuleFileNameA
+    GetPrivateProfileIntA
+    GetPrivateProfileStringA
+    FindFirstFileA
+    FindNextFileA
+    FindClose
+    DeleteFileA

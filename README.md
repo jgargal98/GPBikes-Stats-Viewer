@@ -28,7 +28,7 @@ Open `index.html` and use **Load records.ini** to pick the file from your profil
 
 ## Telemetry
 
-The best source is the bundled **gpbstats** plugin (see [plugin/README.md](plugin/README.md)): it records official lap and split times from the game alongside 50 Hz telemetry, and the launcher picks its sessions up from `Documents\PiBoSo\GP Bikes\gpbstats\`. Runs it recorded are not loaded a second time from the built-in plugin's files.
+The best source is the bundled **gpbstats** plugin (download it from [Releases](https://github.com/jgargal98/GPBikes-Stats-Viewer/releases/latest); see [plugin/README.md](plugin/README.md)): it records official lap and split times from the game alongside 50 Hz telemetry, and the launcher picks its sessions up from `Documents\PiBoSo\GP Bikes\gpbstats\`. Runs it recorded are not loaded a second time from the built-in plugin's files.
 
 GP Bikes ships a telemetry plugin (`plugins\telemetry64.dlo`) that records every session to `Documents\PiBoSo\GP Bikes\logdata.csv` in PiBoSo CSV format. Out of the box it samples at 10 Hz and overwrites the same file each session.
 
