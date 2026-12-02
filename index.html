@@ -296,7 +296,7 @@ tr.ideal td{color:var(--dim);font-style:italic}
       <p class="note">Every lap on this track, split into the game's own sectors (T1, T2...) when the gpbstats plugin recorded them, otherwise into equal-length sectors. Purple is the best time of any bike, green the best of that bike. The last rows add up each bike's own best sectors into its ideal lap, with the time left on the table; the second ideal does the same with ~100 m slices, an optimistic but precise map of where the time is. "short" marks a lap where, in part of the lap, the bike covered noticeably less distance than the track, so the track was cut; "off" gives the distance ridden with both tyres off the track and kerbs. Those sectors are underlined and do not count for bests or ideal laps, and a lap that went off cannot be the best lap. Click a sector time to count it anyway or to leave it out (a grey underline marks your choice); "Exclude" leaves a whole lap out. Both are remembered in this browser. "cut" marks a sector where the track position jumped ahead (the rider left the track and rejoined further on); those are not timed.</p>
       <div class="scroll"><table id="secTbl"><thead id="secHead"></thead><tbody id="secBody"></tbody></table></div>
       <h2 style="margin-top:28px">Braking zones</h2>
-      <p class="note">Every lap on this track through one braking zone of lap A: where it starts braking and how fast, the peak pressure and deceleration, how far the rear wheel was in the air, and the slowest point. "Time" runs from 150 m before lap A's brake point to 50 m after it picks the throttle up again; purple is the quickest. Picking a zone also zooms the charts and map onto it.</p>
+      <p class="note">Laps A and B through one braking zone of lap A: where it starts braking and how fast, the peak pressure and deceleration, how far the rear wheel was in the air, and the slowest point. "Time" runs from 150 m before lap A's brake point to 50 m after it picks the throttle up again; purple is the quicker of the two. Picking a zone also zooms the charts and map onto it.</p>
       <div class="zsec bzpick" id="bzPick" role="group" aria-label="Braking zone"></div>
       <div class="scroll"><table id="bzTbl"><thead id="bzHead"></thead><tbody id="bzBody"></tbody></table></div>
       <h2 style="margin-top:28px">Crashes</h2>
@@ -894,17 +894,17 @@ function renderBraking(A,len){
   if(!(T.bz<zones.length))T.bz=0;
   const z=zones[T.bz],km=i=>(i*STEP/1000).toFixed(2)+" km";
   $("bzPick").innerHTML=zones.map((x,k)=>`<button data-bz="${k}" aria-pressed="${k===T.bz}">${k+1} · ${km(x.start)}</button>`).join("");
-  $("bzHead").innerHTML=`<tr><th>Lap</th><th class="n">Brake point m</th><th class="n">Entry km/h</th><th class="n">Peak bar</th><th class="n">Decel G</th><th class="n">Stoppie m</th><th class="n">Apex km/h</th><th class="n">Time s</th><th class="n">Gap</th><th></th></tr>`;
-  const laps=allLaps().filter(l=>l.s.venue===A.s.venue&&!EXCLUDED.has(l.id)).sort(bySession());
-  const rows=laps.map(l=>({l,b:brakingOf(l,len,z)})).filter(r=>r.b);
+  $("bzHead").innerHTML=`<tr><th>Lap</th><th class="n">Brake point m</th><th class="n">Entry km/h</th><th class="n">Peak bar</th><th class="n">Decel G</th><th class="n">Stoppie m</th><th class="n">Apex km/h</th><th class="n">Time s</th><th class="n">Gap</th></tr>`;
+  // Only the laps on the charts: A, and B when there is one
+  const rows=[[lapById(T.a),"a"],[T.rb?lapById(T.b):null,"b"]].filter(([l])=>l).map(([l,w])=>({l,w,b:brakingOf(l,len,z)})).filter(r=>r.b);
   const best=Math.min(...rows.map(r=>r.b.time)),m=i=>(i*STEP).toFixed(0);
-  $("bzBody").innerHTML=withSessions(rows.map(r=>r.l),10,rows.map(({l,b})=>`<tr class="${l.id===T.a?"isa":l.id===T.b?"isb":""}">
-    <td>L${l.n}${b.fell?` <span class="short" title="The rider fell in this braking zone">crash</span>`:""}</td>
+  const name=l=>l.virtual?esc(lapName(l)):`L${l.n} <span class="tag">${esc(l.s.evTime||"")}</span>`;
+  $("bzBody").innerHTML=rows.map(({l,w,b})=>`<tr class="is${w}">
+    <td><span class="l${w}">${w.toUpperCase()}</span> ${name(l)}${b.fell?` <span class="short" title="The rider fell in this braking zone">crash</span>`:""}</td>
     <td class="n">${m(b.on)}</td><td class="n">${b.onV.toFixed(0)}</td><td class="n">${b.peakB.toFixed(1)}</td>
     <td class="n">${b.dec==null?"—":Math.abs(b.dec).toFixed(2)}</td><td class="n">${b.air==null?"—":b.air.toFixed(0)}</td>
     <td class="n">${b.apexV.toFixed(0)}</td>
-    <td class="n${b.time===best?" pb":""}">${b.time.toFixed(3)}</td><td class="n">${b.time===best?"":"+"+(b.time-best).toFixed(3)}</td>
-    <td><button class="pickbtn" data-ta="${esc(l.id)}">A</button> <button class="pickbtn" data-tb="${esc(l.id)}">B</button></td></tr>`));
+    <td class="n${rows.length>1&&b.time===best?" pb":""}">${b.time.toFixed(3)}</td><td class="n">${b.time===best?"":"+"+(b.time-best).toFixed(3)}</td></tr>`).join("");
 }
 // Laps in the order of the lap pickers: newest session first, then runs and laps as ridden
 function bySession(){
@@ -1536,7 +1536,6 @@ $("swapAB").onclick=()=>{if(T.b!=="none")[T.a,T.b]=[T.b,T.a];render()};
 $("bzPick").onclick=e=>{const b=e.target.closest("[data-bz]");if(!b)return;T.bz=+b.dataset.bz;
   const z=mainZones(T.ra)[T.bz],n=T.ra.t.length,M=m=>Math.round(m/STEP);
   T.view=[Math.max(0,z.start-M(150)),Math.min(n-1,(z.gas>=0?z.gas:z.apex+M(60))+M(50))];T.zoomSec=null;render()};
-$("bzBody").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.ta)T.a=b.dataset.ta;if(b.dataset.tb)T.b=b.dataset.tb;render()};
 // Crash: that lap as A, the best clean lap as B, zoomed from 300 m before the fall
 $("crBody").onclick=e=>{const b=e.target.closest("[data-cr]");if(!b)return;
   const l=lapById(b.dataset.cr),len=trackLength(l.s.venue);T.a=l.id;
