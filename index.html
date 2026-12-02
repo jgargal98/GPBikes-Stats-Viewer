@@ -156,6 +156,7 @@ table{font-size:13px}th,td{padding:6px 4px}
 td.pb{color:#b45cff;font-weight:600}
 td.ob{color:var(--best);font-weight:500}
 td.cut{color:#ffb020}
+.trap{stroke:var(--ink);stroke-dasharray:4 4;opacity:.6}.trapm{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
 .short{color:#ffb020;font-size:12px;border:1px solid #ffb020;border-radius:2px;padding:0 4px;cursor:help}
 td.sh{color:var(--dim);text-decoration:underline dotted #ffb020}
 tr.isa td:first-child{box-shadow:inset 2px 0 var(--a)}
@@ -589,9 +590,14 @@ function parseGpbstats(name,events,text){
     const s={name:name+"#r"+run.run,venue:plain(head.track),vehicle:plain(head.bike),
       date:d.length===3?`${d[1]}/${d[2]}/${d[0].slice(2)}`:"",time:at.slice(11,19),
       rate:Math.round((raw.length-1)/Math.max(1e-6,raw[raw.length-1]-raw[0])),col,laps:[],official:true};
+    // Speed trap readings: only the player's (matched by name; with no entries, take them all)
+    const me=ev.filter(e=>e.type==="entry"&&e.name===head.rider).map(e=>e.raceNum);
+    const traps=ev.filter(e=>e.type==="speed"&&e.run===run.run&&(!me.length||me.includes(e.raceNum)));
     laps.forEach(l=>{
       const t0=l.start[1],t1=l.end[1];
-      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n});
+      const tr=traps.find(e=>e.t>l.start[0]&&e.t<=l.end[0]);
+      s.laps.push({s,n:l.n,t0,t1,time:l.time,invalid:l.invalid,i0:idx(t0),i1:idx(t1),id:s.name+"#"+l.n,
+        trap:tr?{kmh:tr.kmh,d:tr.d}:null});
     });
     markShort(s);
     out.push(s);
@@ -720,7 +726,10 @@ function renderStats(A,B,ra,rb){
     let full=0;for(let i=0;i<r.thr.length;i++)if(r.thr[i]>=98)full++;return{vmax,vmin,full:full/r.thr.length*100}};
   const a=st(ra),b=rb?st(rb):null;
   const cell=(lab,va,vb,f)=>`<div><span>${lab}</span><b><span class="la">${f(va)}</span>${b?` <span class="lb">${f(vb)}</span>`:""}</b></div>`;
-  $("teleStats").innerHTML=cell("Lap time",A.time,B&&B.time,fmt)+cell("Top speed (km/h)",a.vmax,b&&b.vmax,v=>v.toFixed(0))+cell("Slowest point (km/h)",a.vmin,b&&b.vmin,v=>v.toFixed(0))+cell("Full throttle",a.full,b&&b.full,v=>v.toFixed(0)+"%");
+  // The game's speed trap reading, when the lap comes from the gpbstats plugin
+  const trap=l=>l&&l.trap?l.trap.kmh:null,f0=v=>v==null?"—":v.toFixed(1);
+  const trapCell=trap(A)!=null||trap(B)!=null?cell("Speed trap (km/h)",trap(A),B&&trap(B),f0):"";
+  $("teleStats").innerHTML=cell("Lap time",A.time,B&&B.time,fmt)+cell("Top speed (km/h)",a.vmax,b&&b.vmax,v=>v.toFixed(0))+trapCell+cell("Slowest point (km/h)",a.vmin,b&&b.vmin,v=>v.toFixed(0))+cell("Full throttle",a.full,b&&b.full,v=>v.toFixed(0)+"%");
 }
 function renderSectors(A,len){
   const nS=T.sectors,laps=allLaps().filter(l=>l.s.venue===A.s.venue);
@@ -762,6 +771,13 @@ function viewRange(){
 }
 const zoomed=()=>{const n=T.ra?T.ra.t.length:0,[a,b]=viewRange();return n&&(a>0||b<n-1)};
 function niceStep(m){const p=Math.pow(10,Math.floor(Math.log10(m))),f=m/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+// Where the speed trap is on this track (resampled index), from the plugin's readings
+function trapIndex(venue){
+  const d=allLaps().filter(l=>l.s.venue===venue&&l.trap).map(l=>l.trap.d).sort((x,y)=>x-y);
+  return d.length?Math.round(d[d.length>>1]/STEP):null;
+}
+// Index of a lap's top speed
+const topIndex=r=>{let m=0;for(let i=1;i<r.speed.length;i++)if(r.speed[i]>r.speed[m])m=i;return m};
 function drawPanel(p){
   const svg=$(p.id);if(!svg||!T.ra)return;
   const W=svg.clientWidth,H=svg.clientHeight,ra=T.ra,rb=T.rb,[g0,g1]=viewRange(),span=Math.max(1,g1-g0);
@@ -788,7 +804,15 @@ function drawPanel(p){
     const m0=g0*STEP,m1=g1*STEP,step=niceStep((m1-m0)/(W<520?4:8));
     for(let m=Math.ceil(m0/step)*step;m<=m1;m+=step){const lab=step>=1000?(m/1000)+" km":m>=1000?(m/1000).toFixed(step>=100?1:2)+" km":m+" m";xl+=`<text x="${X(m/STEP)}" y="${H-3}" class="ax" text-anchor="middle">${lab}</text>`}
   }
-  svg.innerHTML=g+ticks+zero+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
+  // Speed chart: the speed trap and each lap's top speed
+  let marks="";
+  if(p.id==="cSpeed"){
+    const ti=trapIndex(lapById(T.a).s.venue);
+    if(ti!=null&&ti>=g0&&ti<=g1){const x=X(ti).toFixed(1);marks+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-18}" class="trap"/><text x="${(+x+4).toFixed(1)}" y="${H-22}" class="ax">Speed trap</text>`}
+    [[ra,"var(--a)"],...(rb?[[rb,"var(--b)"]]:[])].forEach(([r,c])=>{const i=topIndex(r);if(i<g0||i>g1)return;
+      marks+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(r.speed[i]).toFixed(1)}" r="4" fill="${c}"/>`});
+  }
+  svg.innerHTML=g+ticks+zero+marks+series.map(s=>`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="${zoomed()?1.8:1.4}"/>`).join("")
     +`<text x="${ML+6}" y="16" class="pl">${p.label}${p.delta&&zoomed()?" · from start of view":""}</text>`+xl
     +`<rect id="${p.id}-sel" class="selr" y="0" height="${H-18}" x="-9" width="0"/>`
     +`<line id="${p.id}-cur" class="cur" y1="0" y2="${H-18}" x1="-9" x2="-9"/>`;
@@ -892,6 +916,16 @@ function drawMap(){
     if(T.rb&&lapSel!=="a")out+=label(T.rb,"var(--b)",-1);
   }
   if(mode!=="brake"&&mode!=="gear")for(let k=0;k<T.sectors;k++){const [sx,sy]=P(Math.round(k*(n-1)/T.sectors));out+=`<circle cx="${sx}" cy="${sy}" r="4" class="sdot"/><text x="${sx+7}" y="${sy-7}" class="ax">${k?"S"+(k+1):"S/F"}</text>`}
+  // Speed trap as a bar across the track, and each lap's top-speed point on its side of the line
+  const ti=trapIndex(lapById(T.a).s.venue);
+  if(ti!=null&&(!zoomed()||(ti>=v0&&ti<=v1))){const [px,py]=P(ti),[nx,ny]=N(ti);
+    out+=`<line x1="${(px-nx*11).toFixed(1)}" y1="${(py-ny*11).toFixed(1)}" x2="${(px+nx*11).toFixed(1)}" y2="${(py+ny*11).toFixed(1)}" class="trapm"/>`
+      +`<text x="${Math.max(20,Math.min(W-20,px-nx*26)).toFixed(1)}" y="${Math.max(14,Math.min(H-6,py-ny*26+4)).toFixed(1)}" class="ax" text-anchor="middle">Trap</text>`}
+  if(mode!=="brake"&&mode!=="gear")[[T.ra,"var(--a)",1],...(T.rb?[[T.rb,"var(--b)",-1]]:[])].forEach(([r,c,side])=>{
+    const i=topIndex(r);if(zoomed()&&(i<v0||i>v1))return;
+    const [px,py]=P(i),[nx,ny]=N(i),o=side*14;
+    out+=`<path d="M${(px+nx*o).toFixed(1)},${(py+ny*o-5).toFixed(1)}l5,8h-10z" fill="${c}"/>`
+      +`<text x="${Math.max(16,Math.min(W-16,px+nx*(o+side*20))).toFixed(1)}" y="${Math.max(12,Math.min(H-4,py+ny*(o+side*20)+4)).toFixed(1)}" class="gn" fill="${c}" text-anchor="middle">${r.speed[i].toFixed(0)}</text>`});
   svg.innerHTML=out+`<circle id="mapCur" r="6" cx="-20" cy="-20" class="mcur"/>`;
   renderMapSide(mode,vlo,vhi,lapSel);
 }
@@ -903,6 +937,8 @@ function renderMapSide(mode,vlo,vhi,lapSel){
   else if(mode==="speed")leg.innerHTML=`${which} speed <span class="rampbar"></span> ${vlo.toFixed(0)}–${vhi.toFixed(0)} km/h`;
   else if(mode==="gear")leg.innerHTML=`Number = gear engaged at that point (quick sequences show the final gear) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
   else leg.innerHTML=`◆ brake on · ○ throttle back on (30%) · <span class="la">A</span> outside, <span class="lb">B</span> inside the line`;
+  if(mode!=="brake"&&mode!=="gear")leg.innerHTML+=` · ▲ top speed`;
+  if(trapIndex(lapById(T.a).s.venue)!=null)leg.innerHTML+=` · bar: speed trap`;
   if(mode!=="brake"){list.hidden=true;list.innerHTML="";return}
   list.hidden=false;
   const pairs=pairZones(T.zonesA,T.zonesB),m=k=>(k*STEP).toFixed(0);
