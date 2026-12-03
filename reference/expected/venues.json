@@ -1,18 +1,18 @@
 [
  {
   "venue": "Monza 1.7",
-  "length": 5773.26,
+  "length": 5773.47,
   "sectorFr": [
    0,
-   0.2500112588035183,
-   0.5000051963708545,
-   0.750078811624628,
+   0.2499224902874701,
+   0.499941975969391,
+   0.7500134234697677,
    1
   ],
   "officialSplits": [
-   1443.38,
-   2886.66,
-   4330.4
+   1442.92,
+   2886.4,
+   4330.18
   ],
   "laps": [
    {
@@ -26,10 +26,10 @@
     "badSectors": [
      false,
      false,
-     false,
+     true,
      false
     ],
-    "counts": true
+    "counts": false
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#2",
@@ -41,11 +41,11 @@
     ],
     "badSectors": [
      false,
-     false,
+     true,
      false,
      false
     ],
-    "counts": true
+    "counts": false
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#3",
@@ -57,11 +57,11 @@
     ],
     "badSectors": [
      false,
-     false,
-     false,
+     true,
+     true,
      false
     ],
-    "counts": true
+    "counts": false
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#4",
@@ -73,11 +73,203 @@
     ],
     "badSectors": [
      false,
+     true,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_18-07-42.jsonl#r1#1",
+    "sectorTimes": [
+     26.36,
+     38.765,
+     25.75,
+     23.628
+    ],
+    "badSectors": [
      false,
+     false,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_18-07-42.jsonl#r1#2",
+    "sectorTimes": [
+     34.49,
+     42.717999999999996,
+     25.620000000000005,
+     23.673000000000002
+    ],
+    "badSectors": [
+     true,
+     true,
      false,
      false
     ],
-    "counts": true
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_18-07-42.jsonl#r1#3",
+    "sectorTimes": [
+     25.755,
+     32.709,
+     25.531000000000006,
+     23.61399999999999
+    ],
+    "badSectors": [
+     false,
+     false,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_18-07-42.jsonl#r1#4",
+    "sectorTimes": [
+     26.349,
+     33.209999999999994,
+     31.283,
+     23.598
+    ],
+    "badSectors": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r1#1",
+    "sectorTimes": [
+     27.749,
+     51.07300000000001,
+     25.739000000000004,
+     24.133999999999986
+    ],
+    "badSectors": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r1#2",
+    "sectorTimes": [
+     26.691,
+     33.379000000000005,
+     35.151999999999994,
+     24.194000000000003
+    ],
+    "badSectors": [
+     false,
+     false,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r1#3",
+    "sectorTimes": [
+     26.478,
+     33.198,
+     31.63799999999999,
+     23.923000000000002
+    ],
+    "badSectors": [
+     true,
+     false,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r1#4",
+    "sectorTimes": [
+     26.307,
+     32.91,
+     25.424000000000007,
+     23.896
+    ],
+    "badSectors": [
+     false,
+     true,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r2#6",
+    "sectorTimes": [
+     26.116,
+     43.979,
+     25.355999999999995,
+     23.815000000000012
+    ],
+    "badSectors": [
+     true,
+     true,
+     false,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r2#7",
+    "sectorTimes": [
+     40.916,
+     35.467,
+     26.01100000000001,
+     23.684999999999988
+    ],
+    "badSectors": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r2#8",
+    "sectorTimes": [
+     40.941,
+     33.732,
+     25.641999999999996,
+     23.875
+    ],
+    "badSectors": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-02_16-36-43.jsonl#r2#9",
+    "sectorTimes": [
+     26.628,
+     33.235,
+     25.697000000000003,
+     23.507999999999996
+    ],
+    "badSectors": [
+     true,
+     true,
+     true,
+     false
+    ],
+    "counts": false
    }
   ]
  }

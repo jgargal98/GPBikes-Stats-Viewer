@@ -97,8 +97,8 @@ def read_gz(path: Path, encoding: str) -> str:
 def telemetry_bundle() -> list[dict]:
     """The session list update_records.ps1 would hand the page, newest first.
 
-    The app reads gpbstats 1.1 sessions only (docs/adr/0006), so only those are fixtures;
-    a session needs both its files.
+    The app reads gpbstats 1.0 and 1.1 sessions only (docs/adr/0007), so only those are
+    fixtures; a session needs both its files.
     """
     sessions = []
     for jsonl in sorted((FIXTURES / "gpbstats").glob("*.jsonl.gz")):

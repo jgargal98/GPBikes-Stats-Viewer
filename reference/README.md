@@ -7,15 +7,17 @@ the new code is tested against it.
 ## Contents
 
 - `fixtures/`: input, as GP Bikes and the plugin write it.
-  - `gpbstats/`: gpbstats 1.1 sessions (`.jsonl` + `.csv`, gzipped), the only format the
-    app reads ([ADR 0006](../docs/adr/0006-gpbstats-1.1-only.md)):
+  - `gpbstats/`: gpbstats 1.0 and 1.1 sessions (`.jsonl` + `.csv`, gzipped), the formats
+    the app reads ([ADR 0007](../docs/adr/0007-gpbstats-1.0-and-1.1.md)):
 
-    | Session | Track | Why it is here |
-    |---|---|---|
-    | 2026-12-02_19-48-32 | Monza | Four timed laps with crashes, brake lever inputs |
+    | Session | Track | Plugin | Why it is here |
+    |---|---|---|---|
+    | 2026-12-02_16-36-43 | Monza | 1.0 | Two runs with a return to the pits, crashes |
+    | 2026-12-02_18-07-42 | Monza | 1.0 | Best Monza lap, crashes |
+    | 2026-12-02_19-48-32 | Monza | 1.1 | Brake lever inputs |
 
-    More 1.1 sessions are added as they are recorded: another track, a return to the
-    pits, a session with no timed lap.
+    More sessions are added as they are recorded: another track, and a session with no
+    timed lap.
   - `records.ini`: the game's personal bests, in its own encoding (Windows-1252).
 - `expected/`: output of the web viewer for those fixtures.
 
@@ -55,5 +57,5 @@ only from a fixed `index.html`:
 - **Off track depends on the other sessions loaded.** The surfaces that count as track
   are the two most common ones over all the laps of the track. With every Monza session
   loaded, both wheels on surface 7 counted as off track and no Monza lap could set a best,
-  not even the game's valid 1:47.609; with this session alone, every lap counts. Surface
+  not even the game's valid 1:47.609; with the 19:48 session alone, every lap counted. Surface
   7 may be a second kind of kerb.
