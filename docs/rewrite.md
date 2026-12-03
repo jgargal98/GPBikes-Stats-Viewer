@@ -4,6 +4,11 @@ The web viewer becomes a Windows desktop app: a WPF window with WebView2, the in
 in Angular and the data work in C#. The gpbstats plugin does not change; the app reads
 the files it writes. Decisions are recorded in [docs/adr](adr/README.md).
 
+## Input
+
+gpbstats 1.1 sessions and the game's `records.ini`. Older gpbstats files and the built-in
+telemetry plugin's CSVs are not read ([ADR 0006](adr/0006-gpbstats-1.1-only.md)).
+
 ## Architecture
 
 - **Core** (`app/GpbStats.Core`): the domain and pure calculations (game clock, laps,
