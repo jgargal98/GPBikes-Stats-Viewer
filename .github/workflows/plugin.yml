@@ -1,16 +1,16 @@
-# Builds the gpbstats plugin on every change to it. Publishing a GitHub release (from
-# the web or with gh release create) attaches the DLL, the sample settings and a zip of
-# both to it. Running the workflow by hand with a tag rebuilds the files of that release.
+# Builds the gpbstats plugin on every change to it. Pushing a tag like v1.2.0 publishes
+# a GitHub release with the DLL, the sample settings and a zip of both; if the release
+# was already created on GitHub, the files are added to it. Running the workflow by hand
+# with a tag rebuilds the files of that release.
 name: plugin
 
 on:
   push:
     branches: [main]
     paths: ["plugin/**", "config/gpbstats.ini", ".github/workflows/plugin.yml"]
+    tags: ["v*"]
   pull_request:
     paths: ["plugin/**", "config/gpbstats.ini", ".github/workflows/plugin.yml"]
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -24,8 +24,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      # The release to attach the files to, if this run is for one
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      # The release to publish, if this run is for one
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -50,9 +50,16 @@ jobs:
           name: gpbstats
           path: gpbstats.zip
 
-      # The release already exists: add the files, replacing any from an earlier run
-      - name: Attach to the release
+      # Create the release with notes from the commits since the previous one, or, if it
+      # was created on GitHub already, add the files to it, replacing any from an earlier run
+      - name: Publish the release
         if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" gpbstats.zip plugin/build/gpbstats64.dlo config/gpbstats.ini --clobber
+        run: |
+          files="gpbstats.zip plugin/build/gpbstats64.dlo config/gpbstats.ini"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --title "gpbstats $TAG" --generate-notes
+          fi

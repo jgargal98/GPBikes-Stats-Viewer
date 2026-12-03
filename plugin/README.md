@@ -62,7 +62,7 @@ the DLL is freestanding and only imports kernel32.
 plugin/build.sh
 ```
 
-GitHub Actions builds it on every change to the plugin, and attaches it to every GitHub release when the release is published.
+GitHub Actions builds it on every change to the plugin. Pushing a tag like `v1.2.0` publishes a release with the build attached, and notes made from the commits since the previous release; a release created on GitHub gets the files added instead.
 
 ## Credits
 
