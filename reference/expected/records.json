@@ -1,0 +1,950 @@
+[
+ [
+  "ADR Motor Speedway v1.0",
+  "Yamaha_YZF-R1M_2021",
+  78.682,
+  1760452621
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "M2_2025_Boscoscuro",
+  86.777,
+  1760193308
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "SBK24_Yamaha_GYTR_GRT_Team",
+  77.747,
+  1760455315
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "schwaben_m2_2018_v2",
+  79.272,
+  1789567299
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "MotoGP_2024_YAMAHA_YZR-M1",
+  75.53,
+  1761346792
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "M2_2025_Kalex",
+  80.682,
+  1778871648
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "R6Cup_Yamaha_R6_2016",
+  80.887,
+  1777131008
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "Aprilia_RS660_Trofeo",
+  85.297,
+  1777131336
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "Honda_CBR600_ZF-RR",
+  82.008,
+  1796214018
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "yzf_r7",
+  87.38,
+  1778870204
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  79.122,
+  1778872056
+ ],
+ [
+  "ADR Motor Speedway v1.0",
+  "m2_national",
+  81.499,
+  1789567039
+ ],
+ [
+  "adriatic",
+  "Yamaha_YZF-R1M_2021",
+  118.886,
+  1760203831
+ ],
+ [
+  "adriatic",
+  "SBK24_Yamaha_GYTR_GRT_Team",
+  100.332,
+  1760456975
+ ],
+ [
+  "adriatic",
+  "MGPH_Honda_RC211V_2005",
+  102.341,
+  1760618056
+ ],
+ [
+  "adriatic",
+  "GP1000_Ducati_GP12",
+  143.571,
+  1760620451
+ ],
+ [
+  "adriatic",
+  "GP1000_Honda_RC213V_13",
+  124.157,
+  1760620800
+ ],
+ [
+  "victoria",
+  "SBK24_BMW_Bonovo_Action",
+  97.428,
+  1760449073
+ ],
+ [
+  "victoria",
+  "MotoGP_2024_DUCATI_GP23_GRESINI",
+  108.567,
+  1760449527
+ ],
+ [
+  "Misano Circuit v1.0",
+  "Yamaha_YZF-R1M_2021",
+  114.675,
+  1760450641
+ ],
+ [
+  "Misano Circuit v1.0",
+  "Aprilia_RSV4_1100",
+  101.131,
+  1777218344
+ ],
+ [
+  "Misano Circuit v1.0",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  100.505,
+  1777218686
+ ],
+ [
+  "Misano Circuit v1.0",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  112.258,
+  1779888987
+ ],
+ [
+  "Misano Circuit v1.0",
+  "MGPH_Yamaha_YZR-M1_2004",
+  112.632,
+  1779889552
+ ],
+ [
+  "Misano Circuit v1.0",
+  "m2_national",
+  112.429,
+  1779892923
+ ],
+ [
+  "Misano Circuit v1.0",
+  "SBK_09_Honda_Fireblade",
+  105.393,
+  1784153770
+ ],
+ [
+  "Misano Circuit v1.0",
+  "Ducati_999RS_2006",
+  107.415,
+  1789828680
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "M2_2025_Kalex",
+  100.589,
+  1795816080
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  96.297,
+  1764866826
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "Suzuki_GSXR_1000_2007",
+  100.481,
+  1792231068
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "MGPH_Yamaha_YZR-M1_2005",
+  104.13,
+  1792232674
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "Ducati_Panigale_V4_2018_NH",
+  97.663,
+  1795794973
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "gph_cbr600rr",
+  117.896,
+  1795814921
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "Aprilia_RSV4_1100",
+  95.146,
+  1795988098
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "Yamaha_YZF-R1M_2021",
+  97.236,
+  1795983761
+ ],
+ [
+  "Circuito Ricardo Tormo v1.0",
+  "GP1000_Honda_RC213V",
+  110.227,
+  1796069805
+ ],
+ [
+  "Autodromo do Algarve v2.0",
+  "Yamaha_YZF-R1M_2021",
+  136.491,
+  1760532850
+ ],
+ [
+  "Sepang Circuit v2.1",
+  "Yamaha_YZF-R1M_2021",
+  126.805,
+  1790874771
+ ],
+ [
+  "Sepang Circuit v2.1",
+  "MotoGP_2024_YAMAHA_YZR-M1",
+  124.85,
+  1761770169
+ ],
+ [
+  "Sepang Circuit v2.1",
+  "Yamaha_YZF-R1_2008",
+  134.065,
+  1790775256
+ ],
+ [
+  "Sepang Circuit v2.1",
+  "Aprilia_RSV4RF_2018_NH",
+  133.845,
+  1791578388
+ ],
+ [
+  "Sepang Circuit v2.1",
+  "Ducati_999RS_2006",
+  131.073,
+  1791579175
+ ],
+ [
+  "Autodromo Velocidad V1.0",
+  "Yamaha_YZF-R1M_2021",
+  119.566,
+  1793297172
+ ],
+ [
+  "Autodromo Velocidad V1.0",
+  "Aprilia_RSV4_1100_Factory",
+  126.067,
+  1777215137
+ ],
+ [
+  "Autodromo Velocidad V1.0",
+  "Honda_CBR600_ZF-RR",
+  124.872,
+  1788369012
+ ],
+ [
+  "Autodromo Velocidad V1.0",
+  "R6Cup_Yamaha_R6_2016",
+  130.845,
+  1788370164
+ ],
+ [
+  "ADR Autodrome v1.0",
+  "Yamaha_YZF-R1M_2021",
+  108.713,
+  1776508552
+ ],
+ [
+  "ADR Autodrome v1.0",
+  "MGP_26_APRILIA_RSGP",
+  115.741,
+  1795792397
+ ],
+ [
+  "Autodromo Palmadera V1.0",
+  "Yamaha_YZF-R1M_2021",
+  140.23,
+  1776436484
+ ],
+ [
+  "ADRM - Bremenring",
+  "Yamaha_YZF-R1M_2021",
+  99.898,
+  1793379654
+ ],
+ [
+  "ADRM - Bremenring",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  121.57,
+  1776623910
+ ],
+ [
+  "ADRM - Bremenring",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  101.614,
+  1777216288
+ ],
+ [
+  "ADRM - Bremenring",
+  "OEMSBK_CBR1000RR-R_SP_2025",
+  107.798,
+  1776624561
+ ],
+ [
+  "ADRM - Bremenring",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  102.527,
+  1776624965
+ ],
+ [
+  "ADRM - Bremenring",
+  "MotoGP_2024_DUCATI_GP23_GRESINI",
+  105.518,
+  1777217031
+ ],
+ [
+  "ADRM - Bremenring",
+  "R6Cup_Yamaha_R6_2016",
+  122.175,
+  1780495577
+ ],
+ [
+  "ADRM - Bremenring",
+  "SBK24_Yamaha_Motoxracing_Team",
+  103.177,
+  1780496391
+ ],
+ [
+  "ADRM - Bremenring",
+  "Aprilia_RSV4RF_2018_NH",
+  111.223,
+  1789482370
+ ],
+ [
+  "ADRM - Bremenring",
+  "Aprilia_RSV4_1100_Factory",
+  105.069,
+  1789482790
+ ],
+ [
+  "ADRM - Bremenring",
+  "Ducati_Panigale_V4_2018_NH",
+  113.037,
+  1789483272
+ ],
+ [
+  "ADRM - Bremenring",
+  "MGP_26_DUCATI_GP26",
+  100.203,
+  1795814253
+ ],
+ [
+  "ADRM - Bremenring",
+  "Aprilia_RSV4_1100",
+  99.188,
+  1796217268
+ ],
+ [
+  "ADRM - Bremenring",
+  "M2_2025_Kalex",
+  120.697,
+  1795867052
+ ],
+ [
+  "ADRM - Bremenring",
+  "MGP09_Honda_RC212V_A",
+  136.388,
+  1795868050
+ ],
+ [
+  "ADRM - Bremenring",
+  "Ducati_Desmosedici_RR",
+  104.291,
+  1795868521
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "Yamaha_YZF-R1M_2021",
+  93.73,
+  1789490728
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "Honda_CBR600_ZF-RR",
+  97.647,
+  1779199856
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "OEMSBK_CBR1000RR-R_SP_2025",
+  93.152,
+  1779201713
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "SBK24_Honda_HRC_Team",
+  92.886,
+  1779202295
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "R1Cup_Yamaha_YZF-R1_2007",
+  114.125,
+  1789487338
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  93.549,
+  1789489537
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "Yamaha_YZF-R1_2008",
+  98.175,
+  1789829466
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "Aprilia_RSV4_1100",
+  92.449,
+  1789834718
+ ],
+ [
+  "ADRM - Jakabaring Circuit",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  92.176,
+  1789835449
+ ],
+ [
+  "Interlagos",
+  "Yamaha_YZF-R1M_2021",
+  107.808,
+  1776509136
+ ],
+ [
+  "Interlagos",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  97.967,
+  1780343599
+ ],
+ [
+  "Tsukuba Circuit Sunset v1.0/No Chicane",
+  "Yamaha_YZF-R1M_2021",
+  78.516,
+  1776620880
+ ],
+ [
+  "Tsukuba Circuit Sunset v1.0/No Chicane",
+  "gph_cbr600rr",
+  69.416,
+  1796071226
+ ],
+ [
+  "Circuito dos Cristais v1.0",
+  "Yamaha_YZF-R1M_2021",
+  133.427,
+  1776622545
+ ],
+ [
+  "Circuito dos Cristais v1.0",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  134.005,
+  1777215517
+ ],
+ [
+  "Circuito dos Cristais v1.0",
+  "Aprilia_RSV4_1100_Factory",
+  116.901,
+  1777385985
+ ],
+ [
+  "Circuito dos Cristais v1.0",
+  "Honda_CBR600_ZF-RR",
+  176.158,
+  1779116399
+ ],
+ [
+  "Circuito dos Cristais v1.0",
+  "Aprilia_RSV4_1100",
+  123.205,
+  1779116993
+ ],
+ [
+  "Toay_V1_DS",
+  "Yamaha_YZF-R1M_2021",
+  91.606,
+  1776623183
+ ],
+ [
+  "ADR Race Park v1.0",
+  "Yamaha_YZF-R1M_2021",
+  113.702,
+  1776635467
+ ],
+ [
+  "Lago Maggiore",
+  "Yamaha_YZF-R1M_2021",
+  166.474,
+  1776711957
+ ],
+ [
+  "Lago Maggiore",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  126.362,
+  1776712315
+ ],
+ [
+  "TT Circuit Assen v1.0/Alternative",
+  "Yamaha_YZF-R1M_2021",
+  113.913,
+  1776789144
+ ],
+ [
+  "Calabogie v1.0",
+  "Yamaha_YZF-R1M_2021",
+  154.393,
+  1777054088
+ ],
+ [
+  "Calabogie v1.0",
+  "Honda_CBR600_ZF-RR",
+  162.414,
+  1779180480
+ ],
+ [
+  "Antalya Autodrome V1.0",
+  "Yamaha_YZF-R1M_2021",
+  133.229,
+  1777125587
+ ],
+ [
+  "Chuckwalla Valley v1.0",
+  "Yamaha_YZF-R1M_2021",
+  107.621,
+  1777126114
+ ],
+ [
+  "Circuit Val de Vienne v1.0/No pif-paf",
+  "Yamaha_YZF-R1M_2021",
+  151.267,
+  1777126789
+ ],
+ [
+  "Circuit Val de Vienne v1.0/No pif-paf",
+  "Aprilia_RSV4_1100_Factory",
+  104.381,
+  1777214591
+ ],
+ [
+  "ADR Autodrome v1.0/Karting",
+  "GP80_Yamaha_TZR_80_Custom",
+  64.892,
+  1777128268
+ ],
+ [
+  "Circuito de Jerez v2.1",
+  "Aprilia_RSV4_1100_Factory",
+  106.695,
+  1777130453
+ ],
+ [
+  "Circuito de Jerez v2.1",
+  "M2_2025_Kalex",
+  111.128,
+  1795867575
+ ],
+ [
+  "ADRM - Bremenring/Karting",
+  "2025_Ohvale_GP2_190",
+  66.772,
+  1780494270
+ ],
+ [
+  "Autodromo di Imola v2.0",
+  "Aprilia_RSV4_1100_Factory",
+  117.334,
+  1777226283
+ ],
+ [
+  "Autodromo di Imola v2.0",
+  "Yamaha_YZF-R1M_2021",
+  108.902,
+  1777227773
+ ],
+ [
+  "Autodromo di Imola v2.0",
+  "Aprilia_RSV4_1100",
+  125.214,
+  1781024107
+ ],
+ [
+  "Autodromo di Imola v2.0",
+  "SBK_09_Honda_Fireblade",
+  129.902,
+  1784154036
+ ],
+ [
+  "Autodromo Goiania v1.0",
+  "Yamaha_YZF-R1M_2021",
+  82.884,
+  1777298145
+ ],
+ [
+  "Spa_Francochamps_V1.0_DS",
+  "SBK24_Yamaha_GYTR_GRT_Team",
+  147.714,
+  1780579492
+ ],
+ [
+  "Spa_Francochamps_V1.0_DS",
+  "Yamaha_YZF-R1M_2021",
+  167.611,
+  1780578546
+ ],
+ [
+  "Circuit de Catalunya 2021 v1.0b",
+  "SBK_09_Honda_Fireblade",
+  113.48,
+  1778926783
+ ],
+ [
+  "Circuit de Catalunya 2021 v1.0b",
+  "MotoGP_2025_KTM_RC16_REDBULL",
+  105.786,
+  1778928259
+ ],
+ [
+  "Circuit de Catalunya 2021 v1.0b",
+  "GP1000_Yamaha_YZR-M1_B",
+  119.259,
+  1778931067
+ ],
+ [
+  "Circuit de Catalunya 2021 v1.0b",
+  "Yamaha_YZF-R1M_2021",
+  106.406,
+  1781530665
+ ],
+ [
+  "Autodrom Most v2.0",
+  "m2_national",
+  101.65,
+  1779095998
+ ],
+ [
+  "Autodrom Most v2.0",
+  "Honda_CBR600_ZF-RR",
+  112.901,
+  1779097866
+ ],
+ [
+  "Autodrom Most v2.0",
+  "Yamaha_YZF-R1M_2021",
+  96.47,
+  1793285731
+ ],
+ [
+  "Bugatti v1.1",
+  "Yamaha_YZF-R1M_2021",
+  99.682,
+  1794345044
+ ],
+ [
+  "Teeside Autodrome V1.0",
+  "2025_Ohvale_GP2_190",
+  69.58,
+  1779179414
+ ],
+ [
+  "Sportsland SUGO v1.0b",
+  "Honda_CBR600_ZF-RR",
+  95.154,
+  1779293702
+ ],
+ [
+  "Mugello Circuit v2.2",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  114.287,
+  1790000587
+ ],
+ [
+  "Mugello Circuit v2.2",
+  "GP1000_Ducati_GP12",
+  175.448,
+  1780059729
+ ],
+ [
+  "Mugello Circuit v2.2",
+  "Aprilia_RSV4_1100_Factory",
+  118.285,
+  1783429045
+ ],
+ [
+  "Mugello Circuit v2.2",
+  "Honda_CBR600_ZF-RR",
+  151.765,
+  1783429496
+ ],
+ [
+  "Mugello Circuit v2.2",
+  "Ducati_Panigale_V4_2018_NH",
+  150.054,
+  1790088826
+ ],
+ [
+  "TT Circuit Assen v1.0",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  99.114,
+  1780764077
+ ],
+ [
+  "TT Circuit Assen v1.0",
+  "Yamaha_YZF-R1M_2021",
+  98.538,
+  1794936750
+ ],
+ [
+  "monza 1.7",
+  "Aprilia_RSV4_1100_Factory",
+  167.771,
+  1780926855
+ ],
+ [
+  "monza 1.7",
+  "Yamaha_YZF-R1M_2021",
+  107.61,
+  1796231918
+ ],
+ [
+  "Hockenheimring v1.2",
+  "Yamaha_YZF-R1M_2021",
+  102.097,
+  1784209455
+ ],
+ [
+  "Hockenheimring v1.2",
+  "Honda_CBR600_ZF-RR",
+  107.344,
+  1787232925
+ ],
+ [
+  "Castelloli_v.1.0",
+  "OEMSBK_Yamaha_YZFR1M_2025",
+  118.146,
+  1788282511
+ ],
+ [
+  "Motorland Aragon 1.0b",
+  "OEMSBK_CBR1000RR-R_SP_2025",
+  124.429,
+  1788367976
+ ],
+ [
+  "Motorland Aragon 1.0b",
+  "Yamaha_YZF-R1M_2021",
+  117.789,
+  1789421678
+ ],
+ [
+  "Motorland Aragon 1.0b",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  113.641,
+  1789422509
+ ],
+ [
+  "Motorland Aragon 1.0b",
+  "SBK24_BMW_ROKIT_Motorrad_Team",
+  111.759,
+  1789463025
+ ],
+ [
+  "Brands Hatch 1.0",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  101.001,
+  1789485172
+ ],
+ [
+  "Brands Hatch 1.0",
+  "Ducati_Panigale_V4_2018_NH",
+  112.18,
+  1789485736
+ ],
+ [
+  "Phillip Island Circuit v1.0",
+  "Ducati_Panigale_V4_2018_NH",
+  96.782,
+  1790089518
+ ],
+ [
+  "Phillip Island Circuit v1.0",
+  "OEMSBK_CBR1000RR-R_SP_2025",
+  103.257,
+  1789565868
+ ],
+ [
+  "Phillip Island Circuit v1.0",
+  "OEMSBK_Ducati_PanigaleV4R_2026",
+  104.081,
+  1790090266
+ ],
+ [
+  "Twin Ring Motegi",
+  "Yamaha_YZF-R1M_2021",
+  115.887,
+  1790346864
+ ],
+ [
+  "Twin Ring Motegi",
+  "Honda_CBR_1000RR_2005",
+  128.945,
+  1789830358
+ ],
+ [
+  "Twin Ring Motegi",
+  "MGPH_Honda_RC211V_2006",
+  114.53,
+  1789831288
+ ],
+ [
+  "Twin Ring Motegi",
+  "MGP09_Honda_RC212V_A",
+  170.163,
+  1789831830
+ ],
+ [
+  "Twin Ring Motegi",
+  "GP1000_Honda_RC213V",
+  121.09,
+  1789832254
+ ],
+ [
+  "ADRM - Balaton Park",
+  "gph_cbr600rr",
+  121.015,
+  1789739491
+ ],
+ [
+  "ADRM - Balaton Park",
+  "Yamaha_YZF-R1M_2021",
+  104.839,
+  1789740190
+ ],
+ [
+  "Mantorp Park V1.0",
+  "Yamaha_YZF-R1M_2021",
+  80.734,
+  1789923724
+ ],
+ [
+  "Mantorp Park V1.0",
+  "gph_cbr600rr",
+  105.333,
+  1789998462
+ ],
+ [
+  "Mantorp Park V1.0",
+  "m2_national",
+  95.787,
+  1789998867
+ ],
+ [
+  "Mantorp Park V1.0",
+  "schwaben_m2_2018_v2",
+  96.243,
+  1789999546
+ ],
+ [
+  "Cremona Circuit - Unofficial",
+  "Suzuki_GSXR_1000_2007",
+  95.924,
+  1790419330
+ ],
+ [
+  "CIRCUIT DE VENDEE",
+  "gph_cbr600rr",
+  70.692,
+  1793204087
+ ],
+ [
+  "CIRCUIT DE VENDEE",
+  "Ducati_Panigale_V4_2018_NH",
+  66.612,
+  1795872971
+ ],
+ [
+  "CIRCUIT DE VENDEE",
+  "SBK24_Honda_HRC_Team",
+  63.742,
+  1795873487
+ ],
+ [
+  "CIRCUIT DE VENDEE",
+  "MGP09_Honda_RC212V_A",
+  85.803,
+  1795874080
+ ],
+ [
+  "Automotodrom Brno v1.0a",
+  "Yamaha_YZF-R1M_2021",
+  122.272,
+  1793378069
+ ],
+ [
+  "Baskerville",
+  "Yamaha_YZF-R1M_2021",
+  88.883,
+  1796137225
+ ],
+ [
+  "Circuit Paul Armagnac v1.0a",
+  "Yamaha_YZF-R1M_2021",
+  97.945,
+  1796159564
+ ],
+ [
+  "Moscow Raceway v2.0",
+  "Yamaha_YZF-R1M_2021",
+  136.153,
+  1796159984
+ ],
+ [
+  "ADRM - Sentul Circuit",
+  "Honda_CBR600_ZF-RR",
+  91.986,
+  1796212320
+ ],
+ [
+  "Circuito de Estoril v1.0",
+  "Aprilia_RSV4_1100",
+  105.013,
+  1796221878
+ ]
+]
