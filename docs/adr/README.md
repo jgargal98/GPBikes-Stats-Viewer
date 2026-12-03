@@ -11,4 +11,5 @@ old one; records are not rewritten.
 | [0003](0003-uplot-charts.md) | uPlot draws the charts; the map stays custom SVG | Accepted |
 | [0004](0004-dotnet-lts.md) | Target the current .NET LTS | Accepted |
 | [0005](0005-release-before-rewrite.md) | Release the web viewer before the rewrite | Accepted |
-| [0006](0006-gpbstats-1.1-only.md) | The app reads gpbstats 1.1 sessions only | Accepted |
+| [0006](0006-gpbstats-1.1-only.md) | The app reads gpbstats 1.1 sessions only | Superseded by 0007 |
+| [0007](0007-gpbstats-1.0-and-1.1.md) | The app reads gpbstats 1.0 and 1.1 sessions | Accepted |

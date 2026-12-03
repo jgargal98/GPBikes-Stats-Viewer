@@ -1,6 +1,6 @@
 # 0006. The app reads gpbstats 1.1 sessions only
 
-Date: 2026-12-03 · Status: Accepted
+Date: 2026-12-03 · Status: Superseded by [0007](0007-gpbstats-1.0-and-1.1.md)
 
 ## Context
 
