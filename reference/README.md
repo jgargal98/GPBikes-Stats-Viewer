@@ -8,13 +8,13 @@ the new code is tested against it.
 
 - `fixtures/`: input, as GP Bikes and the plugin write it.
   - `gpbstats/`: gpbstats 1.0 and 1.1 sessions (`.jsonl` + `.csv`, gzipped), the formats
-    the app reads ([ADR 0007](../docs/adr/0007-gpbstats-1.0-and-1.1.md)):
+    the app reads ([ADR 0008](../docs/adr/0008-ignore-brake-lever-columns.md)):
 
     | Session | Track | Plugin | Why it is here |
     |---|---|---|---|
     | 2026-12-02_16-36-43 | Monza | 1.0 | Two runs with a return to the pits, crashes |
     | 2026-12-02_18-07-42 | Monza | 1.0 | Best Monza lap, crashes |
-    | 2026-12-02_19-48-32 | Monza | 1.1 | Brake lever inputs |
+    | 2026-12-02_19-48-32 | Monza | 1.1 | Latest format: two extra columns the app ignores |
 
     More sessions are added as they are recorded: another track, and a session with no
     timed lap.

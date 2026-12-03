@@ -6,9 +6,9 @@ the files it writes. Decisions are recorded in [docs/adr](adr/README.md).
 
 ## Input
 
-gpbstats 1.0 and 1.1 sessions and the game's `records.ini`; the brake lever inputs only
-exist from 1.1. Older gpbstats files and the built-in telemetry plugin's CSVs are not read
-([ADR 0007](adr/0007-gpbstats-1.0-and-1.1.md)).
+gpbstats 1.0 and 1.1 sessions, read as one format, and the game's `records.ini`. The
+brake lever columns that 1.1 adds are ignored. Older gpbstats files and the built-in
+telemetry plugin's CSVs are not read ([ADR 0008](adr/0008-ignore-brake-lever-columns.md)).
 
 ## Architecture
 

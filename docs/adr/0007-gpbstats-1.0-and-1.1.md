@@ -1,6 +1,6 @@
 # 0007. The app reads gpbstats 1.0 and 1.1 sessions
 
-Date: 2026-12-03 · Status: Accepted · Supersedes [0006](0006-gpbstats-1.1-only.md)
+Date: 2026-12-03 · Status: Superseded by [0008](0008-ignore-brake-lever-columns.md) · Supersedes [0006](0006-gpbstats-1.1-only.md)
 
 ## Context
 
