@@ -1,3 +1,6 @@
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 *.ini text eol=crlf
+# Reference data is compared byte for byte: never normalise it
+reference/fixtures/** -text
+*.gz binary
