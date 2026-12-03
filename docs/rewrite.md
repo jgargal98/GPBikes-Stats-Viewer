@@ -1,0 +1,78 @@
+# Desktop rewrite
+
+The web viewer becomes a Windows desktop app: a WPF window with WebView2, the interface
+in Angular and the data work in C#. The gpbstats plugin does not change; the app reads
+the files it writes. Decisions are recorded in [docs/adr](adr/README.md).
+
+## Architecture
+
+- **Core** (`app/GpbStats.Core`): the domain and pure calculations (game clock, laps,
+  sectors, ideal laps, corners). No disk, WPF or WebView2: data in, results out.
+- **Infrastructure** (`app/GpbStats.Infrastructure`): reading files, the cache, watching
+  the sessions folder, settings. Implements interfaces defined in Core.
+- **Desktop** (`app/GpbStats.Desktop`): the window and the internal API. Endpoints only
+  take the request, call Core and return the result.
+- **Web** (`web/`): Angular with standalone components and signals, by feature
+  (`records`, `telemetry/charts`, `telemetry/map`, `telemetry/tables`), plus `core` (API
+  client, state) and `shared` (reusable components).
+
+Dependencies point inwards (Desktop → Infrastructure → Core) and are wired with .NET
+dependency injection; settings are typed with the Options pattern.
+
+## Phases
+
+Each phase is a branch and a pull request that passes CI, and ends with something that
+works.
+
+0. **Reference.** Real sessions and what the web viewer computes from them, in
+   [reference/](../reference/README.md).
+1. **Core in C#.** Reading sessions and records: game clock, laps, sectors, crashes, ECU,
+   resampling. Must reproduce the reference.
+2. **App shell.** Window with WebView2, internal API, folder watching; a minimal Angular
+   page listing sessions that updates when a new one is recorded.
+3. **Track tab.** Records.
+4. **Telemetry base.** Track and lap pickers, speed and delta, the chart tabs, cursor,
+   zoom, ghost laps.
+5. **Map.** Track model, off-track, sectors, speed trap, enlarged view with zoom and pan.
+6. **Tables.** Corners, sectors with both ideal laps, crashes; exclusions kept in the
+   settings file.
+7. **Distribution.** A self-contained `.exe` published in GitHub Releases next to the
+   plugin.
+8. **Retire the web viewer.** Remove `index.html` and `update_records.ps1` once the app
+   does everything they do.
+
+## Code quality
+
+**Automatic rules**, so they do not depend on remembering them:
+- C#: nullable reference types, warnings as errors, .NET analyzers at the recommended
+  level, `.editorconfig` with Microsoft's conventions, `dotnet format` checked in CI.
+- Angular: strict TypeScript including templates, angular-eslint and Prettier, no `any`.
+- The API types are defined once in C# and generated for TypeScript, so a changed field
+  breaks the build on both sides.
+- CI runs build, tests, lint and format on every push.
+
+**Tests:**
+- The reference tests: Core must reproduce `reference/expected` for the fixtures.
+- Unit tests per calculation, including the cases that have bitten before: the clock past
+  256 s, laps without splits, sessions without laps, distance going backwards, a crash in
+  the middle of a braking zone.
+- In Angular, tests of pure functions more than of components.
+
+**DRY, by the rule of three:** nothing is abstracted before its third repetition. Known
+repetition in the web viewer that gets a single home:
+- The clean-lap filter (no crash, not virtual, not excluded) becomes one domain query.
+- The CSV column map, today in the plugin, the web and the analysis notes, becomes one
+  definition in Core.
+- Loose thresholds (150 m before braking, 10 km/h speed drop, 35° lean...) become named,
+  documented constants.
+- Session grouping with pit separators, wheel slip and the lap pickers become shared
+  components or functions.
+- Charts stay defined as data: adding a chart is adding a line.
+
+**Working method:**
+- One branch per phase, merged through a pull request after a review against a fixed
+  list: separated responsibilities, clear names, short functions, no dead code, comments
+  only where they explain why.
+- Conventional commits.
+- Each phase closes with a refactoring pass before the next one starts.
+- Decisions go to `docs/adr/`.

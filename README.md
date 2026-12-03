@@ -65,6 +65,8 @@ How the comparison works:
 | `config/telemetry.ini` | Suggested settings for the game's telemetry plugin. |
 | `Open records.bat` | Double-click launcher for the script. |
 | `records_data.js`, `telemetry_data.js` | Generated locally, ignored by Git. |
+| `reference/` | Real sessions and this page's results for them, the reference for the desktop rewrite. |
+| `docs/` | The desktop rewrite plan and its decision records. |
 
 ## Limitations
 
@@ -72,3 +74,7 @@ How the comparison works:
 - Lean angle is not part of the telemetry file, so it cannot be shown.
 - The telemetry file does not record track-limit or invalid-lap flags; *cut* sectors are inferred from the position data.
 - Category detection is name based; bikes with unusual folder names fall into *Other* until you reassign them.
+
+## Desktop rewrite
+
+The page is being rewritten as a Windows desktop app (WPF, WebView2, Angular). The plan, phases and code rules are in [docs/rewrite.md](docs/rewrite.md); the decisions behind it in [docs/adr](docs/adr/README.md).
