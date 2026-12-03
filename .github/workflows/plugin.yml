@@ -27,7 +27,7 @@ jobs:
       # The release to attach the files to, if this run is for one
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ env.TAG || github.ref }}
 
@@ -45,7 +45,7 @@ jobs:
           cp plugin/README.md dist/
           (cd dist && zip -r ../gpbstats.zip .)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: gpbstats
           path: gpbstats.zip
