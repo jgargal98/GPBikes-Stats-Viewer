@@ -22,10 +22,7 @@ Needs Python 3.10+ and Playwright for Python with Chrome or Playwright's Chromiu
 import argparse
 import gzip
 import json
-import re
-import shutil
 import tempfile
-from datetime import datetime
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -92,14 +89,6 @@ EXPORT_JS = r"""
 """
 
 
-def stem_time(name: str) -> datetime | None:
-    """Start time encoded in a session file name (yyyy-MM-dd_HH-mm-ss)."""
-    try:
-        return datetime.strptime(name[:19], "%Y-%m-%d_%H-%M-%S")
-    except ValueError:
-        return None
-
-
 def read_gz(path: Path, encoding: str) -> str:
     with gzip.open(path, "rb") as f:
         return f.read().decode(encoding)
@@ -108,29 +97,16 @@ def read_gz(path: Path, encoding: str) -> str:
 def telemetry_bundle() -> list[dict]:
     """The session list update_records.ps1 would hand the page, newest first.
 
-    gpbstats sessions need both files; built-in plugin CSVs are skipped when gpbstats
-    recorded the same run (start within 3 s), since its times are official.
+    The app reads gpbstats 1.1 sessions only (docs/adr/0006), so only those are fixtures;
+    a session needs both its files.
     """
-    sessions, run_starts = [], []
+    sessions = []
     for jsonl in sorted((FIXTURES / "gpbstats").glob("*.jsonl.gz")):
         stem = jsonl.name[: -len(".jsonl.gz")]
         csv = jsonl.with_name(stem + ".csv.gz")
-        if not csv.exists():
-            continue
-        events = read_gz(jsonl, "utf-8")
-        for m in re.finditer(r'"type":"run","at":"([0-9T:-]+)"', events):
-            run_starts.append(datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S"))
-        sessions.append({"name": stem + ".jsonl", "events": events, "text": read_gz(csv, "ascii")})
-
-    for csv in sorted((FIXTURES / "builtin").glob("*.csv.gz")):
-        name = csv.name[: -len(".gz")]
-        started = stem_time(name)
-        if started and any(abs((s - started).total_seconds()) <= 3 for s in run_starts):
-            continue
-        text = read_gz(csv, "cp1252")
-        if text.startswith('"Format","PiBoSo CSV File"'):
-            sessions.append({"name": name, "text": text})
-
+        if csv.exists():
+            sessions.append({"name": stem + ".jsonl", "events": read_gz(jsonl, "utf-8"),
+                             "text": read_gz(csv, "ascii")})
     sessions.sort(key=lambda s: s["name"], reverse=True)
     return sessions
 

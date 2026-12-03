@@ -6,23 +6,16 @@ the new code is tested against it.
 
 ## Contents
 
-- `fixtures/`: input, as GP Bikes and the plugins write it.
-  - `gpbstats/`: gpbstats sessions (`.jsonl` + `.csv`, gzipped) chosen to cover the cases
-    the reader must handle:
+- `fixtures/`: input, as GP Bikes and the plugin write it.
+  - `gpbstats/`: gpbstats 1.1 sessions (`.jsonl` + `.csv`, gzipped), the only format the
+    app reads ([ADR 0006](../docs/adr/0006-gpbstats-1.1-only.md)):
 
     | Session | Track | Why it is here |
     |---|---|---|
-    | 2026-12-02_12-42-34 | Sentul | Events only, no CSV: skipped |
-    | 2026-12-02_13-03-36 | ADR Motor Speedway | Plugin 0.2: early format, fewer columns, two runs |
-    | 2026-12-02_13-51-24 | ADR Motor Speedway | Plugin 0.4: no samples at all |
-    | 2026-12-02_13-52-31 | Bremenring | Two runs, crashes, sectors ruled out |
-    | 2026-12-02_15-24-28 | Estoril | Out-lap only: a session with no timed lap |
-    | 2026-12-02_16-36-43 | Monza | Plugin 1.0: two runs with a return to the pits, crashes |
-    | 2026-12-02_18-07-42 | Monza | Plugin 1.0: best Monza lap, crashes |
-    | 2026-12-02_19-48-32 | Monza | Plugin 1.1: brake lever inputs |
+    | 2026-12-02_19-48-32 | Monza | Four timed laps with crashes, brake lever inputs |
 
-  - `builtin/`: CSVs from GP Bikes' built-in telemetry plugin (laps from beacon markers):
-    a full session at Jakabaring and a short one at Cheste with no complete lap.
+    More 1.1 sessions are added as they are recorded: another track, a return to the
+    pits, a session with no timed lap.
   - `records.ini`: the game's personal bests, in its own encoding (Windows-1252).
 - `expected/`: output of the web viewer for those fixtures.
 
@@ -59,7 +52,8 @@ The reference records what the web does today, including what may be wrong. Thes
 checked when the code that produces them is ported, and the expected files are updated
 only from a fixed `index.html`:
 
-- **Monza: no lap counts for the best lap.** Every Monza lap has at least one sector
-  ruled off track, even the game's valid 1:47.609. Both wheels on surface 7 count as off
-  track, because only the two most common surfaces (asphalt 1 and kerb 9) count as track.
-  Surface 7 may be a second kind of kerb.
+- **Off track depends on the other sessions loaded.** The surfaces that count as track
+  are the two most common ones over all the laps of the track. With every Monza session
+  loaded, both wheels on surface 7 counted as off track and no Monza lap could set a best,
+  not even the game's valid 1:47.609; with this session alone, every lap counts. Surface
+  7 may be a second kind of kerb.
