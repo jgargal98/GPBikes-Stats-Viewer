@@ -48,6 +48,7 @@ select {
 
 .zoom {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   color: var(--text);
@@ -128,4 +129,25 @@ select {
 .ecu .n {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+  gap: 16px;
+  align-items: start;
+}
+
+.zoom .sectors {
+  display: flex;
+  gap: 4px;
+}
+
+.zoom .sectors button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.zoom .hint {
+  color: var(--muted);
 }

@@ -28,6 +28,12 @@ export class TelemetryState {
     stream: ({ params }) => this.api.laps(params),
   });
 
+  /** The track as the map draws it; missing when the track has no clean lap. */
+  readonly map = rxResource({
+    params: () => this.track() ?? undefined,
+    stream: ({ params }) => this.api.map(params),
+  });
+
   /** Every lap of the track and those of the setup picked, which the pickers offer. */
   readonly entries = computed(() => lapEntries(this.laps.value()));
   readonly setups = computed(() => setups(this.entries()));
@@ -43,6 +49,8 @@ export class TelemetryState {
   readonly ghostMode = signal<GhostMode>('none');
   readonly group = signal(groups[0].id);
   readonly zoom = signal<Zoom>(null);
+  /** Point of the lap under the cursor, shared by the charts and the map. */
+  readonly cursor = signal<number | null>(null);
 
   readonly lapA = rxResource({
     params: () => this.lapParams(this.a()),
@@ -71,6 +79,7 @@ export class TelemetryState {
       this.cache = new Map();
       this.tracks.reload();
       this.laps.reload();
+      this.map.reload();
     });
   }
 

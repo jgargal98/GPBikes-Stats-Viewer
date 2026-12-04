@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { TelemetryTrackDto, TrackLapsDto } from '../api/types';
+import { TelemetryTrackDto, TrackLapsDto, TrackMapDto } from '../api/types';
 import { LapData, decodeLap } from './lap-data';
 
 /** The telemetry endpoints of the internal API. */
@@ -16,6 +16,11 @@ export class TelemetryApi {
 
   laps(track: string): Observable<TrackLapsDto> {
     return this.http.get<TrackLapsDto>('api/telemetry/laps', { params: { track } });
+  }
+
+  /** Centre line, width, sectors and speed trap of a track. */
+  map(track: string): Observable<TrackMapDto> {
+    return this.http.get<TrackMapDto>('api/telemetry/map', { params: { track } });
   }
 
   /** One lap resampled along the track, sent as binary since it holds every channel. */

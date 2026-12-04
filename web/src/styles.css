@@ -17,6 +17,12 @@
   --a: light-dark(#d96c00, #ff8700);
   --b: light-dark(#0f9e85, #00d7b0);
   --ghost: light-dark(#a8afbb, #5b6270);
+  /* Track map: lap colours level between A and B, and the track band and its edge */
+  --even: light-dark(#b8bec7, #4b525c);
+  --track-line: light-dark(#c9ced6, #3a414b);
+  --track-edge: light-dark(#c3c9d1, #323943);
+  --track-a: light-dark(#e3e7ec, #1c2128);
+  --track-b: light-dark(#d6dbe2, #272e38);
 }
 
 :root[data-theme='light'] {

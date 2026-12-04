@@ -9,6 +9,7 @@ import { Panel } from './panels';
 import { TelemetryApi } from './telemetry-api';
 import { Zoom } from './telemetry-state';
 import { TelemetryView } from './telemetry-view';
+import { TrackMap } from './map/track-map';
 import { encodeLap, monzaLaps } from './telemetry-testing';
 
 /** Stands in for the uPlot chart, which needs a real canvas. */
@@ -19,6 +20,8 @@ class FakeChart {
   readonly lines = input.required<ChartLine[]>();
   readonly zoom = input<Zoom>(null);
   readonly zoomChange = output<Zoom>();
+  readonly cursor = input<number | null>(null);
+  readonly cursorChange = output<number | null>();
 }
 
 // Laps of three points; each lap's time and speed grow with how slow it is
@@ -32,6 +35,18 @@ const lapTimes: Record<string, number> = {
 
 class FakeApi {
   read: string[] = [];
+  map = () =>
+    of({
+      venue: 'Monza',
+      step: 2,
+      centreX: [0, 1, 2],
+      centreY: [0, 0, 0],
+      centreSource: 'game',
+      halfWidth: 5,
+      surfaceData: true,
+      sectorBoundaries: [0, 0.5, 1],
+      speedTrap: null,
+    });
   tracks = () => of<TelemetryTrackDto[]>([{ venue: 'Monza', laps: 5, lastRidden: null }]);
   laps = () => of(monzaLaps);
   lap = (_track: string, id: string) => {
@@ -52,6 +67,17 @@ class FakeApi {
 /** A line's values rounded past float32 noise. */
 const values = (line: ChartLine) => [...line.values].map((v) => Math.round(v * 1e4) / 1e4);
 
+/** Stands in for the map, which needs a real layout. */
+@Component({ selector: 'app-track-map', template: '' })
+class FakeMap {
+  readonly map = input<unknown>();
+  readonly a = input.required<unknown>();
+  readonly b = input<unknown>();
+  readonly zoom = input<Zoom>(null);
+  readonly cursor = input<number | null>(null);
+  readonly cursorChange = output<number>();
+}
+
 describe('TelemetryView', () => {
   let api: FakeApi;
 
@@ -64,8 +90,8 @@ describe('TelemetryView', () => {
       ],
     });
     TestBed.overrideComponent(TelemetryView, {
-      remove: { imports: [LapChart] },
-      add: { imports: [FakeChart] },
+      remove: { imports: [LapChart, TrackMap] },
+      add: { imports: [FakeChart, FakeMap] },
     });
   });
 
@@ -160,6 +186,24 @@ describe('TelemetryView', () => {
         .lines()
         .map((l) => l.colour),
     ).toEqual(['ghost', 'ghost', 'text']);
+  });
+
+  it('zooms every chart onto a sector and the map follows the cursor', async () => {
+    const { page, charts, fixture, update } = await render();
+
+    const s2 = [...page.querySelectorAll('.sectors button')].find(
+      (b) => b.textContent?.trim() === 'S2',
+    );
+    (s2 as HTMLButtonElement).click();
+    await update();
+    expect(charts().every((c) => c.zoom()?.[0] === 2 && c.zoom()?.[1] === 4)).toBe(true);
+
+    charts()[0].cursorChange.emit(1);
+    await update();
+    const map = fixture.debugElement.query((d) => d.componentInstance instanceof FakeMap)
+      .componentInstance as FakeMap;
+    expect(map.cursor()).toBe(1);
+    expect(charts().every((c) => c.cursor() === 1)).toBe(true);
   });
 
   it('compares nothing when lap B is set to none', async () => {

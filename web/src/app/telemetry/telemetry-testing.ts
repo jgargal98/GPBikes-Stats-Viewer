@@ -51,6 +51,7 @@ export function lapDto(
     sectorTimes: [],
     ecuStart: null,
     ecuEnd: null,
+    speedTrap: null,
     ...extra,
   };
 }

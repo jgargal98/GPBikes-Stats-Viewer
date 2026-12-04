@@ -94,6 +94,18 @@ export interface EcuDto {
   aw: number;
 }
 
+export interface TrackMapDto {
+  venue: string;
+  step: number;
+  centreX: number[];
+  centreY: number[];
+  centreSource: string;
+  halfWidth: number;
+  surfaceData: boolean;
+  sectorBoundaries: number[];
+  speedTrap: number | null;
+}
+
 export interface TelemetryLapDto {
   id: string;
   number: number;
@@ -105,6 +117,7 @@ export interface TelemetryLapDto {
   sectorTimes: (number | null)[];
   ecuStart: EcuDto | null;
   ecuEnd: EcuDto | null;
+  speedTrap: number | null;
 }
 
 export interface TelemetryRunDto {

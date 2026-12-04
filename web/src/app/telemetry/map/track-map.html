@@ -1,0 +1,207 @@
+@if (big()) {
+  <div class="shade" (click)="setBig(false)" aria-hidden="true"></div>
+}
+<div class="box">
+  <div class="modes" role="group" aria-label="Map view">
+    @for (m of modes; track m.mode) {
+      @if (m.mode !== 'delta' || b()) {
+        <button
+          type="button"
+          [attr.aria-pressed]="shownMode() === m.mode"
+          (click)="mode.set(m.mode)"
+        >
+          {{ m.label }}
+        </button>
+      }
+    }
+  </div>
+  @if (b() && (shownMode() === 'speed' || shownMode() === 'gear')) {
+    <div class="laps" role="group" aria-label="Lap shown on the map">
+      <button type="button" [attr.aria-pressed]="lap() === 'a'" (click)="lap.set('a')">
+        <span class="a">A</span>
+      </button>
+      <button type="button" [attr.aria-pressed]="lap() === 'b'" (click)="lap.set('b')">
+        <span class="b">B</span>
+      </button>
+      <button type="button" [attr.aria-pressed]="lap() === 'both'" (click)="lap.set('both')">
+        A vs B
+      </button>
+    </div>
+  }
+  @if (big()) {
+    <button type="button" class="close" (click)="setBig(false)">Close</button>
+  }
+
+  <svg
+    #svg
+    role="img"
+    aria-label="Track map"
+    [class.dragging]="dragging()"
+    tabindex="0"
+    (click)="click()"
+    (keydown.enter)="click()"
+    (dblclick)="doubleClick()"
+    (wheel)="wheel($event)"
+    (pointerdown)="pointerDown($event)"
+  >
+    @if (scene(); as s) {
+      @if (s.ribbon; as r) {
+        <path class="edge" [attr.d]="r.edge" [attr.stroke-width]="r.width + 2" />
+        @for (d of r.sectors; track $index; let odd = $odd) {
+          <path class="band" [class.odd]="odd" [attr.d]="d" [attr.stroke-width]="r.width" />
+        }
+      }
+      @for (p of s.strokes; track $index) {
+        <path
+          class="lap"
+          [attr.d]="p.d"
+          [style.stroke]="p.colour"
+          [attr.stroke-width]="p.width"
+          [attr.opacity]="p.faded ? 0.18 : null"
+        />
+      }
+      @for (bar of s.bars; track $index) {
+        <line
+          [class]="bar.kind"
+          [attr.x1]="bar.x1"
+          [attr.y1]="bar.y1"
+          [attr.x2]="bar.x2"
+          [attr.y2]="bar.y2"
+        />
+      }
+      @for (m of s.marks; track $index) {
+        @switch (m.shape) {
+          @case ('diamond') {
+            <rect
+              [attr.x]="m.x - 4"
+              [attr.y]="m.y - 4"
+              width="8"
+              height="8"
+              [style.fill]="m.colour"
+              [attr.transform]="'rotate(45 ' + m.x + ' ' + m.y + ')'"
+            />
+          }
+          @case ('circle') {
+            <circle class="ring" [attr.cx]="m.x" [attr.cy]="m.y" r="4" [style.stroke]="m.colour" />
+          }
+          @case ('dot') {
+            <circle [attr.cx]="m.x" [attr.cy]="m.y" r="2" [style.fill]="m.colour" />
+          }
+          @case ('triangle') {
+            <path [attr.d]="'M' + m.x + ',' + (m.y - 5) + 'l5,8h-10z'" [style.fill]="m.colour" />
+          }
+        }
+      }
+      @for (l of s.labels; track $index) {
+        <text
+          [class]="l.kind"
+          [attr.x]="l.x"
+          [attr.y]="l.y"
+          text-anchor="middle"
+          [style.fill]="l.colour"
+        >
+          {{ l.text }}
+        </text>
+      }
+      @if (cursorAt(); as c) {
+        <circle class="cursor" [attr.cx]="c[0]" [attr.cy]="c[1]" r="6" />
+      }
+    }
+  </svg>
+
+  <p class="legend">
+    @switch (shownMode()) {
+      @case ('delta') {
+        <span class="a">■</span> A gains time · <span class="b">■</span> B gains time · grey: even
+      }
+      @case ('line') {
+        <span class="a">━</span> lap A
+        @if (b()) {
+          · <span class="b">━</span> lap B
+        }
+        · <span class="off">━</span> off track (both tyres off the track and kerbs)
+        @if (map(); as m) {
+          · band: track, {{ (m.halfWidth * 2).toFixed(0) }} m wide (estimated{{
+            m.centreSource === 'laps' ? ' from your fastest laps' : ''
+          }})
+          @if (!m.surfaceData) {
+            · off track needs the surface data of the gpbstats plugin
+          }
+        }
+      }
+      @case ('speed') {
+        @if (b() && lap() === 'both') {
+          Speed: <span class="a">■</span> A faster · <span class="b">■</span> B faster · grey:
+          within 2 km/h (stronger colour = bigger gap, up to 25 km/h)
+        } @else if (scene()?.speedRange; as r) {
+          <span [class]="lap() === 'b' && b() ? 'b' : 'a'"
+            >Lap {{ lap() === 'b' && b() ? 'B' : 'A' }}</span
+          >
+          speed <span class="ramp" [style.background]="rampGradient"></span>
+          {{ r[0].toFixed(0) }}–{{ r[1].toFixed(0) }} km/h
+        }
+      }
+      @case ('gear') {
+        Number = gear engaged at that point (quick sequences show the final gear) ·
+        <span class="a">A</span> outside, <span class="b">B</span> inside the line
+      }
+      @case ('brake') {
+        ◆ brake on · ○ throttle back on (30%) · <span class="a">A</span> outside,
+        <span class="b">B</span> inside the line
+      }
+    }
+    @if (shownMode() !== 'brake' && shownMode() !== 'gear') {
+      · ▲ top speed
+    }
+    · bars: end of each sector
+    @if (hasTrap()) {
+      · dashed: speed trap
+    }
+  </p>
+
+  @if (shownMode() === 'brake' && scene(); as s) {
+    <div class="zones">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th class="n">Brake at</th>
+            <th class="n">B vs A</th>
+            <th class="n">Min km/h</th>
+            <th class="n">Gas at</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (z of s.zones; track z.a.start; let k = $index) {
+            <tr (click)="cursorChange.emit(z.a.start)">
+              <td>{{ k + 1 }}</td>
+              <td class="n a">{{ metres(z.a.start) }} m</td>
+              <td class="n b">
+                @if (z.b; as zb) {
+                  {{ zb.start > z.a.start ? '+' : '' }}{{ metres(zb.start - z.a.start) }} m
+                } @else {
+                  —
+                }
+              </td>
+              <td class="n">
+                <span class="a">{{ z.a.min.toFixed(0) }}</span>
+                @if (z.b; as zb) {
+                  <span class="b">{{ zb.min.toFixed(0) }}</span>
+                }
+              </td>
+              <td class="n">
+                <span class="a">{{ z.a.gas >= 0 ? metres(z.a.gas) : '—' }}</span>
+                @if (z.b; as zb) {
+                  <span class="b">{{ zb.gas >= 0 ? metres(zb.gas) : '—' }}</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="legend">
+        "B vs A": positive means B brakes later. Click a row to put the cursor on that brake point.
+      </p>
+    </div>
+  }
+</div>

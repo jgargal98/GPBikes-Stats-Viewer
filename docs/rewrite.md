@@ -56,6 +56,8 @@ works.
    saved under the same name looks the same; the interface says so. A speed delta chart
    (A − B, km/h) sits under the time delta. Charts are drawn with uPlot. *Done.*
 5. **Map.** Track model, off-track, sectors, speed trap, enlarged view with zoom and pan.
+   Off track no longer cancels laps on tracks with a second kind of kerb (see
+   reference/README.md). *Done.*
 6. **Tables.** Corners, sectors with both ideal laps, crashes; exclusions kept in the
    settings file.
 7. **Distribution.** A self-contained `.exe` published in GitHub Releases next to the

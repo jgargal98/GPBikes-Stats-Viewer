@@ -88,17 +88,20 @@ export class LapChart {
   readonly lines = input.required<ChartLine[]>();
   readonly zoom = input<Zoom>(null);
   readonly zoomChange = output<Zoom>();
+  /** Point under the cursor, shared with the other charts and the map; null when it leaves. */
+  readonly cursor = input<number | null>(null);
+  readonly cursorChange = output<number | null>();
 
   private readonly plotElement = viewChild.required<ElementRef<HTMLElement>>('plot');
   private readonly colours = inject(ChartColoursService).colours;
-  private readonly cursor = signal<number | null>(null);
+  private readonly hovered = signal<number | null>(null);
   private plot: uPlot | null = null;
 
   protected readonly height = computed(() => heights[this.panel().height]);
 
   /** Distance and values under the cursor, lap A first; grey laps are not listed. */
   protected readonly readout = computed(() => {
-    const i = this.cursor();
+    const i = this.hovered() ?? this.cursor();
     if (i === null) {
       return null;
     }
@@ -121,6 +124,8 @@ export class LapChart {
       },
     });
     afterRenderEffect({ write: () => this.applyZoom(this.zoom()) });
+    // A point picked elsewhere, such as a braking zone on the map
+    afterRenderEffect({ write: () => this.applyCursor(this.cursor()) });
 
     // The chart follows the window's width
     const resize = new ResizeObserver(() => this.plot?.setSize(this.size()));
@@ -178,7 +183,15 @@ export class LapChart {
           })),
         ],
         hooks: {
-          setCursor: [(u) => this.cursor.set(u.cursor.idx ?? null)],
+          setCursor: [
+            (u) => {
+              const i = u.cursor.idx ?? null;
+              this.hovered.set(i);
+              if (i !== untracked(() => this.cursor())) {
+                this.cursorChange.emit(i);
+              }
+            },
+          ],
           setScale: [(u, key) => key === 'x' && this.reportZoom(u)],
         },
       },
@@ -198,6 +211,15 @@ export class LapChart {
     if (u.scales['x'].min !== min || u.scales['x'].max !== max) {
       u.setScale('x', { min, max });
     }
+  }
+
+  private applyCursor(i: number | null): void {
+    const u = this.plot;
+    if (!u || i === null || u.cursor.idx === i) {
+      return;
+    }
+    // Moving the cursor here moves it on the charts it is synced with too
+    u.setCursor({ left: u.valToPos(u.data[0][i], 'x'), top: u.bbox.height / devicePixelRatio / 2 });
   }
 
   // Tells the other charts about a zoom made here, the whole lap as null

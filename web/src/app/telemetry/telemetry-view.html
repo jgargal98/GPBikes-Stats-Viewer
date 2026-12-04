@@ -87,6 +87,11 @@
             <span
               >Full throttle <b>{{ s.fullThrottle.toFixed(0) }}</b>%</span
             >
+            @if (r.entry.lap.speedTrap !== null) {
+              <span
+                >Speed trap <b>{{ r.entry.lap.speedTrap.toFixed(1) }}</b> km/h</span
+              >
+            }
           </div>
         }
       }
@@ -94,92 +99,124 @@
   }
 
   @if (x(); as x) {
-    @if (state.zoom(); as z) {
-      <div class="zoom">
-        Showing {{ (z[0] / 1000).toFixed(2) }}–{{ (z[1] / 1000).toFixed(2) }} km
-        <button type="button" (click)="zoomTo(null)">Whole lap</button>
+    <div class="grid">
+      <div class="charts">
+        <div class="zoom">
+          <span>
+            @if (state.zoom(); as z) {
+              Showing {{ (z[0] / 1000).toFixed(2) }}–{{ (z[1] / 1000).toFixed(2) }} km
+            } @else {
+              Whole lap
+            }
+          </span>
+          <span class="sectors" role="group" aria-label="Zoom to a sector">
+            @for (s of sectorZooms(); track $index) {
+              <button type="button" [attr.aria-pressed]="isZoom(s.zoom)" (click)="zoomTo(s.zoom)">
+                {{ s.label }}
+              </button>
+            }
+          </span>
+          <button type="button" [disabled]="!state.zoom()" (click)="zoomTo(null)">Whole lap</button>
+          <span class="hint">Drag on a chart to zoom in · double-click to go back</span>
+        </div>
+
+        <app-lap-chart
+          [panel]="speedPanel"
+          [x]="x"
+          [lines]="speed()"
+          [zoom]="state.zoom()"
+          (zoomChange)="zoomTo($event)"
+          [cursor]="state.cursor()"
+          (cursorChange)="state.cursor.set($event)"
+        />
+        @if (delta(); as d) {
+          <app-lap-chart
+            [panel]="deltaPanel"
+            [x]="x"
+            [lines]="d"
+            [zoom]="state.zoom()"
+            (zoomChange)="zoomTo($event)"
+            [cursor]="state.cursor()"
+            (cursorChange)="state.cursor.set($event)"
+          />
+        }
+        @if (speedDelta(); as d) {
+          <app-lap-chart
+            [panel]="speedDeltaPanel"
+            [x]="x"
+            [lines]="d"
+            [zoom]="state.zoom()"
+            (zoomChange)="zoomTo($event)"
+            [cursor]="state.cursor()"
+            (cursorChange)="state.cursor.set($event)"
+          />
+        }
+
+        <div class="tabs" role="group" aria-label="Chart group">
+          @for (g of groups(); track g.id) {
+            <button
+              type="button"
+              [attr.aria-pressed]="g.id === group()?.id"
+              (click)="state.group.set(g.id)"
+            >
+              {{ g.label }}
+            </button>
+          }
+        </div>
+
+        @if (group()?.ecuSummary) {
+          <table class="ecu">
+            <thead>
+              <tr>
+                <th>Lap</th>
+                <th>ECU settings</th>
+                <th class="n">TC acting</th>
+                <th class="n">Engine brake acting</th>
+                <th class="n">Anti-wheelie acting</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of ecu(); track r.colour) {
+                <tr>
+                  <td [class]="r.colour">{{ r.name }}</td>
+                  <td>
+                    @for (s of r.settings ?? []; track s.name; let last = $last) {
+                      {{ s.name }} <b>{{ s.value }}</b>{{ last ? '' : ' · ' }}
+                    } @empty {
+                      settings not recorded
+                    }
+                  </td>
+                  @for (t of r.seconds; track $index) {
+                    <td class="n">{{ t === null ? '—' : t.toFixed(1) + ' s' }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+
+        @for (c of charts(); track c.panel.id) {
+          <app-lap-chart
+            [panel]="c.panel"
+            [x]="x"
+            [lines]="c.lines"
+            [zoom]="state.zoom()"
+            (zoomChange)="zoomTo($event)"
+            [cursor]="state.cursor()"
+            (cursorChange)="state.cursor.set($event)"
+          />
+        }
       </div>
-    } @else {
-      <p class="note">Drag across a chart to zoom in; double-click to see the whole lap.</p>
-    }
-
-    <app-lap-chart
-      [panel]="speedPanel"
-      [x]="x"
-      [lines]="speed()"
-      [zoom]="state.zoom()"
-      (zoomChange)="zoomTo($event)"
-    />
-    @if (delta(); as d) {
-      <app-lap-chart
-        [panel]="deltaPanel"
-        [x]="x"
-        [lines]="d"
-        [zoom]="state.zoom()"
-        (zoomChange)="zoomTo($event)"
-      />
-    }
-    @if (speedDelta(); as d) {
-      <app-lap-chart
-        [panel]="speedDeltaPanel"
-        [x]="x"
-        [lines]="d"
-        [zoom]="state.zoom()"
-        (zoomChange)="zoomTo($event)"
-      />
-    }
-
-    <div class="tabs" role="group" aria-label="Chart group">
-      @for (g of groups(); track g.id) {
-        <button
-          type="button"
-          [attr.aria-pressed]="g.id === group()?.id"
-          (click)="state.group.set(g.id)"
-        >
-          {{ g.label }}
-        </button>
+      @if (lapA(); as a) {
+        <app-track-map
+          [map]="map()"
+          [a]="a"
+          [b]="lapB()"
+          [zoom]="state.zoom()"
+          [cursor]="state.cursor()"
+          (cursorChange)="state.cursor.set($event)"
+        />
       }
     </div>
-
-    @if (group()?.ecuSummary) {
-      <table class="ecu">
-        <thead>
-          <tr>
-            <th>Lap</th>
-            <th>ECU settings</th>
-            <th class="n">TC acting</th>
-            <th class="n">Engine brake acting</th>
-            <th class="n">Anti-wheelie acting</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of ecu(); track r.colour) {
-            <tr>
-              <td [class]="r.colour">{{ r.name }}</td>
-              <td>
-                @for (s of r.settings ?? []; track s.name; let last = $last) {
-                  {{ s.name }} <b>{{ s.value }}</b>{{ last ? '' : ' · ' }}
-                } @empty {
-                  settings not recorded
-                }
-              </td>
-              @for (t of r.seconds; track $index) {
-                <td class="n">{{ t === null ? '—' : t.toFixed(1) + ' s' }}</td>
-              }
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-
-    @for (c of charts(); track c.panel.id) {
-      <app-lap-chart
-        [panel]="c.panel"
-        [x]="x"
-        [lines]="c.lines"
-        [zoom]="state.zoom()"
-        (zoomChange)="zoomTo($event)"
-      />
-    }
   }
 }

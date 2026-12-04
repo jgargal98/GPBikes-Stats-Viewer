@@ -5,6 +5,7 @@ import { ChartLine, LapChart } from './lap-chart';
 import { LapData } from './lap-data';
 import { GhostMode, LapEntry, lapName, pickerSessions } from './lap-list';
 import { LapPicker } from './lap-picker';
+import { TrackMap } from './map/track-map';
 import {
   EcuBit,
   Panel,
@@ -24,7 +25,7 @@ import { TelemetryState, Zoom } from './telemetry-state';
 /** Telemetry of a track: two laps compared along the lap distance, chart by chart. */
 @Component({
   selector: 'app-telemetry-view',
-  imports: [LapChart, LapPicker],
+  imports: [LapChart, LapPicker, TrackMap],
   templateUrl: './telemetry-view.html',
   styleUrl: './telemetry-view.css',
 })
@@ -38,6 +39,24 @@ export class TelemetryView {
   private readonly ghosts = computed(() =>
     this.state.ghostMode() === 'none' ? [] : (this.state.ghosts.value() ?? []),
   );
+
+  /** The map's data; none when the track has no clean lap to model it from. */
+  protected readonly map = computed(() =>
+    this.state.map.hasValue() ? this.state.map.value() : undefined,
+  );
+
+  /** A zoom on each sector, from the map's sector boundaries. */
+  protected readonly sectorZooms = computed(() => {
+    const [a, bounds] = [this.lapA(), this.map()?.sectorBoundaries];
+    if (!a || !bounds) {
+      return [];
+    }
+    const length = (a.points - 1) * a.step;
+    return bounds.slice(1).map((to, k) => ({
+      label: `S${k + 1}`,
+      zoom: [bounds[k] * length, to * length] as const,
+    }));
+  });
 
   /** Distance of each point from the finish line, metres. */
   protected readonly x = computed(() => {
@@ -133,6 +152,11 @@ export class TelemetryView {
 
   protected zoomTo(zoom: Zoom): void {
     this.state.zoom.set(zoom);
+  }
+
+  protected isZoom(zoom: Zoom): boolean {
+    const current = this.state.zoom();
+    return !!current && !!zoom && current[0] === zoom[0] && current[1] === zoom[1];
   }
 
   // Lines of a value chart: the grey laps first so that B and then A are drawn on top
