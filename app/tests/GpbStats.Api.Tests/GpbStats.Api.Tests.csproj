@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <UsesSessionFolder>true</UsesSessionFolder>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GpbStats.Api\GpbStats.Api.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The internal API the interface calls, independent of WebView2 so it can be tested anywhere -->
+  <ItemGroup>
+    <ProjectReference Include="..\GpbStats.Infrastructure\GpbStats.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
