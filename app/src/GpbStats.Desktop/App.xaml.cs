@@ -1,0 +1,48 @@
+using System.IO;
+using System.Windows;
+using GpbStats.Api;
+using GpbStats.Desktop.Web;
+using GpbStats.Infrastructure.Sessions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace GpbStats.Desktop;
+
+/// <summary>Starts the app: settings, services and the main window.</summary>
+public partial class App : Application
+{
+    /// <summary>The app's own folder: settings and the WebView2 profile.</summary>
+    public static readonly string DataFolder =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GpbStats");
+
+    private ServiceProvider? _services;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // settings.json is optional: every setting has a default
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(DataFolder, "settings.json"), optional: true)
+            .Build();
+
+        var services = new ServiceCollection();
+        services.Configure<SessionFolderOptions>(configuration.GetSection(SessionFolderOptions.Section));
+        services.AddSingleton<IRecycleBin, WindowsRecycleBin>();
+        services.AddSingleton<SessionFolder>();
+        services.AddSingleton<SessionFolderWatcher>();
+        services.AddSingleton<ApiRouter>();
+        services.AddSingleton<WebAssets>();
+        services.AddSingleton<WebHost>();
+        services.AddSingleton<MainWindow>();
+        _services = services.BuildServiceProvider();
+
+        _services.GetRequiredService<MainWindow>().Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _services?.Dispose();
+        base.OnExit(e);
+    }
+}

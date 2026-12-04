@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The window: WPF with WebView2 showing the Angular interface (docs/adr/0001, 0002) -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the Windows app build on Linux too (CI, development) -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>GpbStats</AssemblyName>
+    <RootNamespace>GpbStats.Desktop</RootNamespace>
+    <!-- One self-contained executable: nothing to install on the rider's PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Just the executable: symbols inside it, no documentation files next to it -->
+    <DebugType>embedded</DebugType>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
+    <WebDist>$(MSBuildThisFileDirectory)../../../web/dist/web/browser/</WebDist>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GpbStats.Api\GpbStats.Api.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <!-- The built Angular interface travels inside the executable (npm run build in web/ first) -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(WebDist)**/*" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="RequireWebBuild" BeforeTargets="Build" Condition="!Exists('$(WebDist)index.html')">
+    <Error Text="The interface is not built: run 'npm ci' and 'npm run build' in web/ first." />
+  </Target>
+
+</Project>
