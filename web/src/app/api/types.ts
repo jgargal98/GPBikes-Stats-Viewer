@@ -66,3 +66,8 @@ export interface DuelDto {
 export interface CategoryChoiceDto {
   category: string | null;
 }
+
+export interface AppearanceDto {
+  theme: string;
+  textSize: string;
+}

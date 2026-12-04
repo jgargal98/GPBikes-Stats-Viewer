@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { AppearanceMenu } from './appearance/appearance-menu';
 import { Navigation, View } from './core/navigation';
 import { DuelView } from './records/duel-view';
 import { TrackView } from './records/track-view';
@@ -6,7 +7,7 @@ import { SessionList } from './sessions/session-list';
 
 @Component({
   selector: 'app-root',
-  imports: [SessionList, TrackView, DuelView],
+  imports: [SessionList, TrackView, DuelView, AppearanceMenu],
   template: `
     <header>
       <h1>GPBikes Stats</h1>
@@ -21,6 +22,7 @@ import { SessionList } from './sessions/session-list';
           </button>
         }
       </nav>
+      <app-appearance-menu />
     </header>
     <main>
       @switch (navigation.view()) {
@@ -46,8 +48,8 @@ import { SessionList } from './sessions/session-list';
       border-bottom: 1px solid var(--line);
     }
     h1 {
-      margin: 0;
-      font-size: 18px;
+      margin: 0 auto 0 0;
+      font-size: 1.125rem;
       font-weight: 600;
     }
     .tabs {

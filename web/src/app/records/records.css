@@ -14,13 +14,13 @@ label {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 select {
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -31,7 +31,7 @@ select {
 
 .find {
   margin: 22px 0 14px;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 500;
 }
 
@@ -65,7 +65,7 @@ select {
 .cat small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .bar {
@@ -173,14 +173,14 @@ tr.pick td:first-child {
 
 .score b {
   display: block;
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .score div > span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .duel {
@@ -200,7 +200,7 @@ tr.pick td:first-child {
 .dtrack small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .dbar {
@@ -238,7 +238,7 @@ tr.pick td:first-child {
 }
 
 .note {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .empty {
@@ -270,11 +270,11 @@ summary {
   align-items: center;
   justify-content: space-between;
   color: var(--text);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .cats select {
-  font-size: 14px;
+  font-size: 0.875rem;
   max-width: 13em;
 }
 
