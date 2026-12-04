@@ -1,12 +1,25 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using GpbStats.Core.Sessions;
-using GpbStats.Infrastructure.Sessions;
+using System.Web;
 
 namespace GpbStats.Api;
 
-/// <summary>A request to the internal API: method and path (without host), e.g. GET /sessions.</summary>
-public sealed record ApiRequest(string Method, string Path);
+/// <summary>A request to the internal API: method, path without host, query and body.</summary>
+public sealed record ApiRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query, byte[] Body)
+{
+    /// <summary>From a method and a path with its query string, e.g. "/records/track?name=Monza".</summary>
+    public static ApiRequest Parse(string method, string pathAndQuery, byte[]? body = null)
+    {
+        var at = pathAndQuery.IndexOf('?', StringComparison.Ordinal);
+        var path = at < 0 ? pathAndQuery : pathAndQuery[..at];
+        var parsed = HttpUtility.ParseQueryString(at < 0 ? "" : pathAndQuery[(at + 1)..]);
+        var query = parsed.AllKeys.Where(k => k is not null).ToDictionary(k => k!, k => parsed[k]!);
+        return new ApiRequest(method, path, query, body ?? []);
+    }
+
+    public string? QueryValue(string name) => Query.GetValueOrDefault(name);
+}
 
 /// <summary>An answer of the internal API.</summary>
 public sealed record ApiResponse(int Status, string ContentType, byte[] Body)
@@ -17,51 +30,31 @@ public sealed record ApiResponse(int Status, string ContentType, byte[] Body)
     public static ApiResponse NoContent() => new(204, "text/plain", []);
 
     public static ApiResponse Error(int status, string message) =>
-        new(status, "text/plain; charset=utf-8", System.Text.Encoding.UTF8.GetBytes(message));
+        new(status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(message));
+}
+
+/// <summary>A group of endpoints: answers the requests it knows, and returns null for the rest.</summary>
+public interface IEndpoints
+{
+    ApiResponse? TryHandle(ApiRequest request);
 }
 
 /// <summary>
-/// The internal API the interface calls (docs/adr/0002). It does not know about WebView2:
-/// the window hands it each intercepted request and sends back the answer.
+/// The internal API the interface calls (docs/adr/0002, 0009). It does not know about
+/// WebView2: the window hands it each intercepted request and sends back the answer.
 /// </summary>
-public sealed class ApiRouter(SessionFolder sessions)
+public sealed class ApiRouter(IEnumerable<IEndpoints> endpoints)
 {
-    private const string SessionsPath = "/sessions";
-
     public ApiResponse Handle(ApiRequest request)
     {
         try
         {
-            return (request.Method, request.Path) switch
-            {
-                ("GET", SessionsPath) => ApiResponse.Json(sessions.List().Select(ToDto).ToList(), ApiJson.Default),
-                ("DELETE", var path) when path.StartsWith(SessionsPath + "/", StringComparison.Ordinal) =>
-                    DeleteSession(Uri.UnescapeDataString(path[(SessionsPath.Length + 1)..])),
-                _ => ApiResponse.Error(404, $"No {request.Method} {request.Path}"),
-            };
+            return endpoints.Select(e => e.TryHandle(request)).FirstOrDefault(r => r is not null)
+                ?? ApiResponse.Error(404, $"No {request.Method} {request.Path}");
         }
-        catch (IOException e)
-        {
-            return ApiResponse.Error(500, e.Message);
-        }
-        catch (UnauthorizedAccessException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return ApiResponse.Error(500, e.Message);
         }
     }
-
-    private ApiResponse DeleteSession(string eventName)
-    {
-        try
-        {
-            return sessions.Delete(eventName) ? ApiResponse.NoContent() : ApiResponse.Error(404, $"No session {eventName}");
-        }
-        catch (ArgumentException e)
-        {
-            return ApiResponse.Error(400, e.Message);
-        }
-    }
-
-    private static SessionDto ToDto(SessionSummary s) =>
-        new(s.EventName, s.Track, s.Bike, s.Start, s.Plugin, s.Supported, s.Runs, s.TimedLaps, s.BestLap, s.Crashes);
 }

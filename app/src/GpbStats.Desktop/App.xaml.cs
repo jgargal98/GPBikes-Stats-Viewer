@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using GpbStats.Api;
 using GpbStats.Desktop.Web;
+using GpbStats.Infrastructure.Choices;
+using GpbStats.Infrastructure.Records;
 using GpbStats.Infrastructure.Sessions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,9 +30,16 @@ public partial class App : Application
 
         var services = new ServiceCollection();
         services.Configure<SessionFolderOptions>(configuration.GetSection(SessionFolderOptions.Section));
+        services.Configure<RecordsOptions>(configuration.GetSection(RecordsOptions.Section));
+        services.Configure<UserChoicesOptions>(o => o.Path = Path.Combine(DataFolder, "choices.json"));
         services.AddSingleton<IRecycleBin, WindowsRecycleBin>();
         services.AddSingleton<SessionFolder>();
         services.AddSingleton<SessionFolderWatcher>();
+        services.AddSingleton<RecordsFile>();
+        services.AddSingleton<RecordsWatcher>();
+        services.AddSingleton<UserChoices>();
+        services.AddSingleton<IEndpoints, SessionsEndpoints>();
+        services.AddSingleton<IEndpoints, RecordsEndpoints>();
         services.AddSingleton<ApiRouter>();
         services.AddSingleton<WebAssets>();
         services.AddSingleton<WebHost>();

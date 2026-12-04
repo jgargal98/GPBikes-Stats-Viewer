@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text;
+using GpbStats.Tests.Support;
 
 namespace GpbStats.Api.Tests;
 
@@ -9,12 +10,16 @@ namespace GpbStats.Api.Tests;
 /// </summary>
 public sealed class ApiTypesTests
 {
-    private static readonly Type[] Contract = [typeof(SessionDto)];
+    private static readonly Type[] Contract =
+    [
+        typeof(SessionDto), typeof(BikeDto), typeof(RecordsDto), typeof(RankedBestDto), typeof(TrackRecordsDto),
+        typeof(DuelTrackDto), typeof(DuelDto), typeof(CategoryChoiceDto),
+    ];
 
     [Fact]
     public void The_typescript_types_match_the_csharp_records()
     {
-        var path = Path.Combine(RepositoryRoot(), "web", "src", "app", "api", "types.ts");
+        var path = Path.Combine(ReferencePaths.RepositoryRoot, "web", "src", "app", "api", "types.ts");
         var generated = Generate();
 
         if (Environment.GetEnvironmentVariable("GPBSTATS_UPDATE_API_TYPES") == "1")
@@ -50,6 +55,11 @@ public sealed class ApiTypesTests
     private static string TypeScriptOf(Type type)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        {
+            return TypeScriptOf(type.GetGenericArguments()[0]) + "[]";
+        }
+
         return Type.GetTypeCode(type) switch
         {
             TypeCode.String => "string",
@@ -57,18 +67,5 @@ public sealed class ApiTypesTests
             TypeCode.Int32 or TypeCode.Int64 or TypeCode.Double => "number",
             _ => Contract.Contains(type) ? type.Name : throw new NotSupportedException($"No TypeScript type for {type}"),
         };
-    }
-
-    private static string RepositoryRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "web")) && Directory.Exists(Path.Combine(dir.FullName, "app")))
-            {
-                return dir.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException("Repository root not found above the test output folder");
     }
 }

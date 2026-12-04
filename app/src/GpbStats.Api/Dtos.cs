@@ -23,7 +23,40 @@ public sealed record SessionDto(
     double? BestLap,
     int Crashes);
 
+/// <summary>A bike: id as the game names it, readable name, category.</summary>
+public sealed record BikeDto(string Id, string Name, string Category);
+
+/// <summary>What records.ini holds.</summary>
+/// <param name="Source">The records.ini read, or null if the game has not written one yet.</param>
+/// <param name="LatestTrack">Track of the most recent best.</param>
+public sealed record RecordsDto(string? Source, int Count, IReadOnlyList<string> Tracks, string? LatestTrack,
+    IReadOnlyList<string> Categories, IReadOnlyList<BikeDto> Bikes);
+
+/// <summary>A personal best on a track. Time in seconds, SetAt in Unix seconds.</summary>
+public sealed record RankedBestDto(string Bike, string Name, string Category, double Time, long SetAt);
+
+/// <summary>A track's bests, fastest first; the ladder holds the fastest of each category.</summary>
+/// <param name="DefaultA">Suggested bikes to compare: the fastest and the fastest of another category.</param>
+public sealed record TrackRecordsDto(string Track, IReadOnlyList<RankedBestDto> Laps, IReadOnlyList<RankedBestDto> Ladder,
+    string? DefaultA, string? DefaultB);
+
+/// <summary>Both bikes on a track they share; Difference is A − B in seconds.</summary>
+public sealed record DuelTrackDto(string Track, double TimeA, double TimeB, double Difference);
+
+/// <summary>Two bikes over their common tracks, from where A is strongest to where it is weakest.</summary>
+/// <param name="RelativeDifference">Mean of (A − B) / B, as a fraction.</param>
+/// <param name="TracksA">Tracks with a best of bike A, in common or not.</param>
+public sealed record DuelDto(string A, string B, IReadOnlyList<DuelTrackDto> Tracks, int WinsA, int WinsB,
+    double AverageDifference, double RelativeDifference, int TracksA, int TracksB);
+
+/// <summary>Body of PUT /categories/{bike}: a category, or null for the one from the bike's name.</summary>
+public sealed record CategoryChoiceDto(string? Category);
+
 /// <summary>JSON for the API: camelCase, generated at build time.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(List<SessionDto>))]
+[JsonSerializable(typeof(RecordsDto))]
+[JsonSerializable(typeof(TrackRecordsDto))]
+[JsonSerializable(typeof(DuelDto))]
+[JsonSerializable(typeof(CategoryChoiceDto))]
 public sealed partial class ApiJson : JsonSerializerContext;

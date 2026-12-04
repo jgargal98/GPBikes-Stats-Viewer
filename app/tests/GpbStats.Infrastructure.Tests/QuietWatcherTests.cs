@@ -1,8 +1,8 @@
-using GpbStats.Infrastructure.Sessions;
+using GpbStats.Infrastructure.Files;
 
 namespace GpbStats.Infrastructure.Tests;
 
-public sealed class SessionFolderWatcherTests : IDisposable
+public sealed class QuietWatcherTests : IDisposable
 {
     private readonly string _path = Directory.CreateTempSubdirectory("gpbstats-watch-").FullName;
 
@@ -11,7 +11,7 @@ public sealed class SessionFolderWatcherTests : IDisposable
     [Fact]
     public async Task A_burst_of_writes_is_reported_once_it_settles()
     {
-        using var watcher = new SessionFolderWatcher(_path, TimeSpan.FromSeconds(1));
+        using var watcher = new QuietWatcher(_path, "*.*", subfolders: false, TimeSpan.FromSeconds(1));
         var changes = 0;
         watcher.Changed += (_, _) => Interlocked.Increment(ref changes);
 
@@ -29,6 +29,6 @@ public sealed class SessionFolderWatcherTests : IDisposable
     [Fact]
     public void A_missing_folder_is_not_an_error()
     {
-        using var watcher = new SessionFolderWatcher(Path.Combine(_path, "nope"), TimeSpan.FromMilliseconds(10));
+        using var watcher = new QuietWatcher(Path.Combine(_path, "nope"), "*.*", subfolders: false, TimeSpan.FromMilliseconds(10));
     }
 }
