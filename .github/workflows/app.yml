@@ -1,35 +1,61 @@
-# Builds the desktop app's code, runs its tests (including the reference tests against
-# reference/) and checks formatting, on every change to it or to the reference.
+# Builds and tests the desktop app: the Angular interface (lint, format, tests, build), then
+# the .NET solution (build, tests including the reference tests, format), and publishes the
+# Windows executable as a build artifact.
 name: app
 
 on:
   push:
     branches: [main]
-    paths: ["app/**", "reference/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "web/**", "reference/**", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["app/**", "reference/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "web/**", "reference/**", ".github/workflows/app.yml"]
 
 permissions:
   contents: read
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: app
     steps:
       - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Interface
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          npm test
+          npm run build
 
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: app/global.json
 
       - name: Build
+        working-directory: app
         run: dotnet build --configuration Release
 
       - name: Test
+        working-directory: app
         run: dotnet test --configuration Release --no-build
 
       - name: Check formatting
+        working-directory: app
         run: dotnet format --verify-no-changes --no-restore
+
+      # The executable needs Windows to run, but builds here
+      - name: Publish
+        working-directory: app
+        run: dotnet publish src/GpbStats.Desktop --configuration Release --output ../publish
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: GpbStats
+          path: publish/GpbStats.exe
