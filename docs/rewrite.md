@@ -33,12 +33,20 @@ works.
 0. **Reference.** Real sessions and what the web viewer computes from them, in
    [reference/](../reference/README.md). *Done.*
 1. **Core in C#.** Reading sessions and records: game clock, laps, sectors, crashes, ECU,
-   resampling. Must reproduce the reference. *Done: `app/src/GpbStats.Core`.*
+   resampling. Must reproduce the reference. *Done: `app/src/GpbStats.Core`.* Then each
+   run's conditions from the `run` records: session type, weather, air and track
+   temperature, setup name. The session type means something different in testing events
+   (only "in progress") and race events (practice, qualifying, warm-up, race), so it is
+   read together with the event type in the header.
 2. **App shell.** Window with WebView2, internal API, folder watching; a minimal Angular
-   page listing sessions that updates when a new one is recorded.
+   page listing sessions that updates when a new one is recorded. Sessions can be
+   deleted from the list (both files together, to the Recycle Bin, after a confirmation).
 3. **Track tab.** Records.
 4. **Telemetry base.** Track and lap pickers, speed and delta, the chart tabs, cursor,
-   zoom, ghost laps.
+   zoom, ghost laps. The lap pickers show each run's conditions and setup, and laps can
+   be filtered by setup. Only the setup's file name is recorded, so a setup changed and
+   saved under the same name looks the same; the interface says so. A speed delta chart
+   (A − B, km/h) sits under the time delta.
 5. **Map.** Track model, off-track, sectors, speed trap, enlarged view with zoom and pan.
 6. **Tables.** Corners, sectors with both ideal laps, crashes; exclusions kept in the
    settings file.
