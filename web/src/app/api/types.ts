@@ -71,3 +71,70 @@ export interface AppearanceDto {
   theme: string;
   textSize: string;
 }
+
+export interface TelemetryTrackDto {
+  venue: string;
+  laps: number;
+  lastRidden: string | null;
+}
+
+export interface ConditionsDto {
+  session: string;
+  weather: string;
+  airTemperature: number;
+  trackTemperature: number;
+  setup: string | null;
+  setupModified: boolean;
+}
+
+export interface EcuDto {
+  map: string | null;
+  tc: number;
+  eb: number;
+  aw: number;
+}
+
+export interface TelemetryLapDto {
+  id: string;
+  number: number;
+  time: number;
+  invalid: boolean;
+  crashed: boolean;
+  cutShort: boolean;
+  counts: boolean;
+  sectorTimes: (number | null)[];
+  ecuStart: EcuDto | null;
+  ecuEnd: EcuDto | null;
+}
+
+export interface TelemetryRunDto {
+  number: number;
+  start: string | null;
+  conditions: ConditionsDto;
+  laps: TelemetryLapDto[];
+}
+
+export interface TelemetrySessionDto {
+  eventName: string;
+  start: string | null;
+  bike: string;
+  runs: TelemetryRunDto[];
+}
+
+export interface TrackLapsDto {
+  venue: string;
+  length: number;
+  step: number;
+  sectorBoundaries: number[];
+  sessions: TelemetrySessionDto[];
+  defaultA: string | null;
+  defaultB: string | null;
+}
+
+export interface LapHeaderDto {
+  id: string;
+  points: number;
+  step: number;
+  trackLength: number;
+  channels: string[];
+}
