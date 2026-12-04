@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Files, folder watching and settings; implements what the core and the API need -->
+  <ItemGroup>
+    <ProjectReference Include="..\GpbStats.Core\GpbStats.Core.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <InternalsVisibleTo Include="GpbStats.Infrastructure.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,8 +1,13 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/GpbStats.Api/GpbStats.Api.csproj" />
     <Project Path="src/GpbStats.Core/GpbStats.Core.csproj" />
+    <Project Path="src/GpbStats.Desktop/GpbStats.Desktop.csproj" />
+    <Project Path="src/GpbStats.Infrastructure/GpbStats.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GpbStats.Api.Tests/GpbStats.Api.Tests.csproj" />
     <Project Path="tests/GpbStats.Core.Tests/GpbStats.Core.Tests.csproj" />
+    <Project Path="tests/GpbStats.Infrastructure.Tests/GpbStats.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
