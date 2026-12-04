@@ -15,7 +15,8 @@ public sealed class ApiTypesTests
         typeof(SessionDto), typeof(BikeDto), typeof(RecordsDto), typeof(RankedBestDto), typeof(TrackRecordsDto),
         typeof(DuelTrackDto), typeof(DuelDto), typeof(CategoryChoiceDto), typeof(AppearanceDto),
         typeof(TelemetryTrackDto), typeof(ConditionsDto), typeof(EcuDto), typeof(TrackMapDto), typeof(TelemetryLapDto), typeof(TelemetryRunDto), typeof(TelemetrySessionDto),
-        typeof(TrackLapsDto), typeof(LapHeaderDto),
+        typeof(TrackLapsDto), typeof(LapHeaderDto), typeof(IdealLapDto), typeof(CornerDto), typeof(CornerRideDto),
+        typeof(CornersDto), typeof(CrashValuesDto), typeof(CrashFlagsDto), typeof(CrashDto), typeof(ExcludedLapDto), typeof(SectorChoiceDto),
     ];
 
     [Fact]

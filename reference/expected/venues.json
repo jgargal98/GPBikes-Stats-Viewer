@@ -29,7 +29,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-03_12-11-17.jsonl#r1#2",
@@ -45,7 +46,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-03_12-11-17.jsonl#r1#3",
@@ -61,7 +63,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    }
   ]
  },
@@ -95,7 +98,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#2",
@@ -111,7 +115,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#3",
@@ -127,7 +132,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#4",
@@ -143,7 +149,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 6
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#1",
@@ -159,7 +166,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#2",
@@ -175,7 +183,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 46
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#3",
@@ -191,7 +200,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#4",
@@ -207,7 +217,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#1",
@@ -223,7 +234,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 8
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#2",
@@ -239,7 +251,8 @@
      true,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 70
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#3",
@@ -255,7 +268,8 @@
      true,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 24
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#4",
@@ -271,7 +285,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 0
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r2#6",
@@ -287,7 +302,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 36
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r2#7",
@@ -303,7 +319,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 60
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r2#8",
@@ -319,7 +336,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 48
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r2#9",
@@ -335,7 +353,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 22
    }
   ]
  },
@@ -369,7 +388,8 @@
      true,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 58
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#2",
@@ -385,7 +405,8 @@
      true,
      true
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 94
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#3",
@@ -401,7 +422,8 @@
      true,
      true
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 106
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#4",
@@ -417,7 +439,8 @@
      false,
      false
     ],
-    "counts": true
+    "counts": true,
+    "offMetres": 2
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#5",
@@ -433,7 +456,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 76
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#6",
@@ -449,7 +473,8 @@
      false,
      false
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 84
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#7",
@@ -465,7 +490,8 @@
      false,
      true
     ],
-    "counts": false
+    "counts": false,
+    "offMetres": 62
    }
   ]
  }

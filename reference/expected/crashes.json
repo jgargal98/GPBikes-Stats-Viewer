@@ -1,0 +1,1010 @@
+[
+ {
+  "lap": "2026-12-02_19-48-32.jsonl#r1#1",
+  "crash": {
+   "d": 4624.05,
+   "t": 252.22688037294503
+  },
+  "info": {
+   "d": 4589.28,
+   "d0": 4391.78,
+   "d1": 4606.2,
+   "speed": 256.84,
+   "lean": 0.57,
+   "fb": 15.56,
+   "thr": 18,
+   "gear": 4,
+   "pk": {
+    "lean": 2.29,
+    "fb": 20.16,
+    "frontLock": -8.845809722636448,
+    "rearSpin": 7.263633541443894,
+    "rearAir": 59.38999999999942
+   }
+  },
+  "clean": {
+   "speed": 279.1376774193548,
+   "lean": 1.0915483870967726,
+   "fb": 10.288645161290312,
+   "thr": 18,
+   "gear": 4,
+   "n": 3,
+   "pk": {
+    "lean": 3.0487116564417174,
+    "fb": 13.330454545454533,
+    "frontLock": -6.591173342269764,
+    "rearSpin": 6.636101439783397,
+    "rearAir": 26
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": true,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_19-48-32.jsonl#r1#2",
+  "crash": {
+   "d": 4625.58,
+   "t": 376.58833189035613
+  },
+  "info": {
+   "d": 4590.71,
+   "d0": 4395.38,
+   "d1": 4608.5,
+   "speed": 251.35,
+   "lean": 2.08,
+   "fb": 0,
+   "thr": 18,
+   "gear": 4,
+   "pk": {
+    "lean": 4.87,
+    "fb": 20.16,
+    "frontLock": -10.158561068545914,
+    "rearSpin": 6.5258086717136745,
+    "rearAir": 81.22000000000025
+   }
+  },
+  "clean": {
+   "speed": 279.1376774193548,
+   "lean": 1.0915483870967726,
+   "fb": 10.288645161290312,
+   "thr": 18,
+   "gear": 4,
+   "n": 3,
+   "pk": {
+    "lean": 3.0487116564417174,
+    "fb": 13.330454545454533,
+    "frontLock": -6.591173342269764,
+    "rearSpin": 6.636101439783397,
+    "rearAir": 28
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": true,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_19-48-32.jsonl#r1#3",
+  "crash": {
+   "d": 1877.92,
+   "t": 441.7133998913775
+  },
+  "info": {
+   "d": 1870.14,
+   "d0": 1810.13,
+   "d1": 1874.53,
+   "speed": 76.23,
+   "lean": 43.15,
+   "fb": 0,
+   "thr": 16,
+   "gear": 1,
+   "pk": {
+    "lean": 55.86,
+    "fb": 0,
+    "frontLock": -24.573633440514474,
+    "rearSpin": 1.668711656441723,
+    "rearAir": 13.450000000000045
+   }
+  },
+  "clean": {
+   "speed": 89.59192982456136,
+   "lean": 43.63576271186437,
+   "fb": 0,
+   "thr": 77.51578947368418,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 55.71137254901961,
+    "fb": 2.4423529411764995,
+    "frontLock": -5.709366913173906,
+    "rearSpin": 12.779704499026057,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_19-48-32.jsonl#r1#4",
+  "crash": {
+   "d": 676.16,
+   "t": 531.9451114109717
+  },
+  "info": {
+   "d": 662.93,
+   "d0": 593.27,
+   "d1": 671.15,
+   "speed": 75.62,
+   "lean": 43.33,
+   "fb": 0,
+   "thr": 18,
+   "gear": 1,
+   "pk": {
+    "lean": 48.99,
+    "fb": 12.52,
+    "frontLock": -11.96867404806914,
+    "rearSpin": 0,
+    "rearAir": 0
+   }
+  },
+  "clean": {
+   "speed": 74.79289473684209,
+   "lean": 52.84135135135136,
+   "fb": 0,
+   "thr": 32.97027027027048,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 52.84135135135136,
+    "fb": 2.17,
+    "frontLock": -5.899881893340461,
+    "rearSpin": 1.2971891974340195,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": true,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_18-07-42.jsonl#r1#1",
+  "crash": {
+   "d": 1856.87,
+   "t": 174.76024377209342
+  },
+  "info": {
+   "d": 1848.32,
+   "d0": 1787.86,
+   "d1": 1852.29,
+   "speed": 63.96,
+   "lean": 33.88,
+   "fb": 0,
+   "thr": 18,
+   "gear": 2,
+   "pk": {
+    "lean": 54.81,
+    "fb": 12.45,
+    "frontLock": -29.58823529411764,
+    "rearSpin": 5.982565379825656,
+    "rearAir": 6.0300000000002
+   }
+  },
+  "clean": {
+   "speed": 71.80205128205132,
+   "lean": 38.83368421052631,
+   "fb": 0,
+   "thr": 12.2,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 55.71137254901961,
+    "fb": 12.08,
+    "frontLock": -7.93139209688597,
+    "rearSpin": 1.76875964459966,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_18-07-42.jsonl#r1#2",
+  "crash": {
+   "d": 548.02,
+   "t": 261.61839167264293
+  },
+  "info": {
+   "d": 524.77,
+   "d0": 378.42,
+   "d1": 536.75,
+   "speed": 171.27,
+   "lean": 3.76,
+   "fb": 13.8,
+   "thr": 17,
+   "gear": 3,
+   "pk": {
+    "lean": 4.46,
+    "fb": 19.53,
+    "frontLock": -23.587375877553598,
+    "rearSpin": 0,
+    "rearAir": 81.00999999999999
+   }
+  },
+  "clean": {
+   "speed": 151.29285714285714,
+   "lean": 1.695222222222234,
+   "fb": 12.858222222222201,
+   "thr": 18,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 1.695222222222234,
+    "fb": 16.77761904761906,
+    "frontLock": -8.6665353203694,
+    "rearSpin": 0,
+    "rearAir": 80
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_18-07-42.jsonl#r1#2",
+  "crash": {
+   "d": 2265.25,
+   "t": 308.04690629952967
+  },
+  "info": {
+   "d": 2250.64,
+   "d0": 2165.99,
+   "d1": 2258.21,
+   "speed": 101.46,
+   "lean": 52.66,
+   "fb": 0,
+   "thr": 37.6,
+   "gear": 2,
+   "pk": {
+    "lean": 57.26,
+    "fb": 9.01,
+    "frontLock": -34.29686675809685,
+    "rearSpin": 9.962847675469435,
+    "rearAir": 3.050000000000182
+   }
+  },
+  "clean": {
+   "speed": 128.21736842105247,
+   "lean": 53.2,
+   "fb": 0,
+   "thr": 58.8,
+   "gear": 2,
+   "n": 3,
+   "pk": {
+    "lean": 61.6004,
+    "fb": 0,
+    "frontLock": -5.1836928586697715,
+    "rearSpin": 2.547904940655799,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": true,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_18-07-42.jsonl#r1#4",
+  "crash": {
+   "d": 3622.37,
+   "t": 559.2566127831228
+  },
+  "info": {
+   "d": 3606.96,
+   "d0": 3509.11,
+   "d1": 3614.67,
+   "speed": 112.84,
+   "lean": 51.59,
+   "fb": 0,
+   "thr": 18,
+   "gear": 2,
+   "pk": {
+    "lean": 51.59,
+    "fb": 13.62,
+    "frontLock": -7.425054143394518,
+    "rearSpin": 0,
+    "rearAir": 3.519999999999982
+   }
+  },
+  "clean": {
+   "speed": 116.98857142857138,
+   "lean": 40.51129032258064,
+   "fb": 5.87,
+   "thr": 5.342857142856874,
+   "gear": 2,
+   "n": 3,
+   "pk": {
+    "lean": 45.91,
+    "fb": 13.997640449438268,
+    "frontLock": -7.0725829942360905,
+    "rearSpin": 0.740408529375779,
+    "rearAir": 6
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": true,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r1#1",
+  "crash": {
+   "d": 2258.76,
+   "t": 192.54479083763613
+  },
+  "info": {
+   "d": 2241.15,
+   "d0": 2146.52,
+   "d1": 2249.75,
+   "speed": 123.57,
+   "lean": 62.08,
+   "fb": 0,
+   "thr": 30.6,
+   "gear": 2,
+   "pk": {
+    "lean": 62.3,
+    "fb": 0,
+    "frontLock": -6.7095559391181485,
+    "rearSpin": 0,
+    "rearAir": 0
+   }
+  },
+  "clean": {
+   "speed": 125.22820895522388,
+   "lean": 57.426111111111126,
+   "fb": 0,
+   "thr": 45.5,
+   "gear": 2,
+   "n": 3,
+   "pk": {
+    "lean": 61.26280000000003,
+    "fb": 11.81371428571428,
+    "frontLock": -7.222465677770247,
+    "rearSpin": 2.547904940655799,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r1#2",
+  "crash": {
+   "d": 3640.22,
+   "t": 344.7869694851561
+  },
+  "info": {
+   "d": 3622.36,
+   "d0": 3507.26,
+   "d1": 3632.33,
+   "speed": 124.46,
+   "lean": 47.47,
+   "fb": 13.21,
+   "thr": 8.6,
+   "gear": 2,
+   "pk": {
+    "lean": 47.86,
+    "fb": 15.71,
+    "frontLock": -47.26955307262569,
+    "rearSpin": 0,
+    "rearAir": 6.809999999999036
+   }
+  },
+  "clean": {
+   "speed": 111.08882352941174,
+   "lean": 51.74897058823535,
+   "fb": 0,
+   "thr": 22.568055555555688,
+   "gear": 2,
+   "n": 3,
+   "pk": {
+    "lean": 51.74897058823535,
+    "fb": 14.740333333333416,
+    "frontLock": -7.0725829942360905,
+    "rearSpin": 0.740408529375779,
+    "rearAir": 6
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r1#3",
+  "crash": {
+   "d": 3742.69,
+   "t": 467.20212381155386
+  },
+  "info": {
+   "d": 3728.3,
+   "d0": 3651.87,
+   "d1": 3735.3,
+   "speed": 96.12,
+   "lean": 38.91,
+   "fb": 0,
+   "thr": 18,
+   "gear": 2,
+   "pk": {
+    "lean": 53.72,
+    "fb": 0,
+    "frontLock": -9.46288346769973,
+    "rearSpin": 0,
+    "rearAir": 8.380000000000564
+   }
+  },
+  "clean": {
+   "speed": 124.36225352112659,
+   "lean": 56.167352941176475,
+   "fb": 0,
+   "thr": 15.782352941176685,
+   "gear": 2,
+   "n": 3,
+   "pk": {
+    "lean": 56.167352941176475,
+    "fb": 0,
+    "frontLock": -4.030739954622378,
+    "rearSpin": 3.2823853670758254,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r2#6",
+  "crash": {
+   "d": 1848.15,
+   "t": 174.53038178460565
+  },
+  "info": {
+   "d": 1838.91,
+   "d0": 1770.45,
+   "d1": 1843.4,
+   "speed": 71.41,
+   "lean": 40.49,
+   "fb": 0,
+   "thr": 0,
+   "gear": 1,
+   "pk": {
+    "lean": 57.59,
+    "fb": 12.77,
+    "frontLock": -20.831343912371842,
+    "rearSpin": 0,
+    "rearAir": 1.8100000000001728
+   }
+  },
+  "clean": {
+   "speed": 74.35560975609755,
+   "lean": 2.281578947368353,
+   "fb": 0,
+   "thr": 8.597560975609701,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 55.71137254901961,
+    "fb": 12.08,
+    "frontLock": -7.93139209688597,
+    "rearSpin": 1.6805658972450073,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r2#6",
+  "crash": {
+   "d": 2423.99,
+   "t": 193.63720194338273
+  },
+  "info": {
+   "d": 2405.76,
+   "d0": 2301.35,
+   "d1": 2415.38,
+   "speed": 142.49,
+   "lean": 48.71,
+   "fb": 0,
+   "thr": 18,
+   "gear": 2,
+   "pk": {
+    "lean": 53.48,
+    "fb": 0,
+    "frontLock": -19.386915887850474,
+    "rearSpin": 26.783105747856474,
+    "rearAir": 47.849999999999454
+   }
+  },
+  "clean": {
+   "speed": 195.1507339449541,
+   "lean": 11.807981651376144,
+   "fb": 0,
+   "thr": 94.7761467889914,
+   "gear": 3,
+   "n": 3,
+   "pk": {
+    "lean": 45.74097560975608,
+    "fb": 9.68851851851841,
+    "frontLock": -10.745309498344305,
+    "rearSpin": 14.47064065557336,
+    "rearAir": 2
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": true,
+   "rearAir": true,
+   "fb": false,
+   "lean": true,
+   "speed": false,
+   "gear": true
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r2#7",
+  "crash": {
+   "d": 516.49,
+   "t": 265.9685906223294
+  },
+  "info": {
+   "d": 487.5,
+   "d0": 310.55,
+   "d1": 502.27,
+   "speed": 212.34,
+   "lean": 3.41,
+   "fb": 14.35,
+   "thr": 18,
+   "gear": 2,
+   "pk": {
+    "lean": 3.47,
+    "fb": 19.88,
+    "frontLock": -11.381881017032832,
+    "rearSpin": 0,
+    "rearAir": 153.68
+   }
+  },
+  "clean": {
+   "speed": 179.5989,
+   "lean": 0.5493814432989697,
+   "fb": 12.32,
+   "thr": 18,
+   "gear": 1,
+   "n": 3,
+   "pk": {
+    "lean": 3.65,
+    "fb": 16.82654676258993,
+    "frontLock": -9.828739745816327,
+    "rearSpin": 0,
+    "rearAir": 116
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": true,
+   "fb": false,
+   "lean": false,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-02_16-36-43.jsonl#r2#8",
+  "crash": {
+   "d": 1277.56,
+   "t": 409.4260433610525
+  },
+  "info": {
+   "d": 1243.11,
+   "d0": 1074.1,
+   "d1": 1260.12,
+   "speed": 234.52,
+   "lean": 59.42,
+   "fb": 0,
+   "thr": 74.4,
+   "gear": 6,
+   "pk": {
+    "lean": 63.39,
+    "fb": 0,
+    "frontLock": -5.5906509214235935,
+    "rearSpin": 29.155246471671113,
+    "rearAir": 1.3600000000001273
+   }
+  },
+  "clean": {
+   "speed": 249.365,
+   "lean": 49.240156250000005,
+   "fb": 0,
+   "thr": 100,
+   "gear": 5,
+   "n": 3,
+   "pk": {
+    "lean": 59.839774436090224,
+    "fb": 0,
+    "frontLock": -3.6779701635959734,
+    "rearSpin": 8.734303039990388,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": true,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#2",
+  "crash": {
+   "d": 934.13,
+   "t": 141.30710762129144
+  },
+  "info": {
+   "d": 914.61,
+   "d0": 767.83,
+   "d1": 924.66,
+   "speed": 161.08,
+   "lean": 48.29,
+   "fb": 14.88,
+   "thr": 25,
+   "gear": 1,
+   "pk": {
+    "lean": 48.29,
+    "fb": 18.59,
+    "frontLock": -24.230907135173887,
+    "rearSpin": 0,
+    "rearAir": 2.2000000000000455
+   }
+  },
+  "clean": {
+   "speed": 122.78529411764698,
+   "lean": 43.7164705882353,
+   "fb": 11.242352941176595,
+   "thr": 16.949999999999797,
+   "gear": 1,
+   "n": 4,
+   "pk": {
+    "lean": 44.25528301886795,
+    "fb": 16.090186915887838,
+    "frontLock": -7.558670897401784,
+    "rearSpin": 0,
+    "rearAir": 20
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#2",
+  "crash": {
+   "d": 2542.74,
+   "t": 188.80925665002457
+  },
+  "info": {
+   "d": 2523.5,
+   "d0": 2436.76,
+   "d1": 2532.82,
+   "speed": 141.46,
+   "lean": 56.78,
+   "fb": 0,
+   "thr": 51.5,
+   "gear": 2,
+   "pk": {
+    "lean": 56.78,
+    "fb": 0,
+    "frontLock": -5.257783135947797,
+    "rearSpin": 12.338060286467606,
+    "rearAir": 0
+   }
+  },
+  "clean": {
+   "speed": 148.82666666666665,
+   "lean": 49.39444444444445,
+   "fb": 0,
+   "thr": 76.5,
+   "gear": 2,
+   "n": 4,
+   "pk": {
+    "lean": 57.67415384615384,
+    "fb": 0,
+    "frontLock": -2.960247909099997,
+    "rearSpin": 5.77138944652251,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": false,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#4",
+  "crash": {
+   "d": 909.6,
+   "t": 378.66324962242754
+  },
+  "info": {
+   "d": 887.64,
+   "d0": 734.25,
+   "d1": 899.42,
+   "speed": 172.55,
+   "lean": 44.3,
+   "fb": 11.92,
+   "thr": 25,
+   "gear": 1,
+   "pk": {
+    "lean": 44.3,
+    "fb": 18.59,
+    "frontLock": -11.497959976685442,
+    "rearSpin": 1.8491466324096206,
+    "rearAir": 10.360000000000014
+   }
+  },
+  "clean": {
+   "speed": 149.81,
+   "lean": 37.04,
+   "fb": 7.94,
+   "thr": 25,
+   "gear": 1,
+   "n": 4,
+   "pk": {
+    "lean": 37.04,
+    "fb": 16.090186915887838,
+    "frontLock": -7.44907501810589,
+    "rearSpin": 0,
+    "rearAir": 28
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": true,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#6",
+  "crash": {
+   "d": 1622.21,
+   "t": 625.322085168272
+  },
+  "info": {
+   "d": 1603.23,
+   "d0": 1464.6,
+   "d1": 1613.53,
+   "speed": 154.22,
+   "lean": 45.23,
+   "fb": 13.46,
+   "thr": 25,
+   "gear": 1,
+   "pk": {
+    "lean": 45.23,
+    "fb": 18.59,
+    "frontLock": -11.3712155888315,
+    "rearSpin": 0,
+    "rearAir": 3.7000000000000455
+   }
+  },
+  "clean": {
+   "speed": 123.5504347826087,
+   "lean": 37.0346376811594,
+   "fb": 8.65709677419358,
+   "thr": 20.443661971831023,
+   "gear": 1,
+   "n": 4,
+   "pk": {
+    "lean": 37.0346376811594,
+    "fb": 14.684035087719288,
+    "frontLock": -6.842493475053904,
+    "rearSpin": 0,
+    "rearAir": 10
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": true,
+   "lean": true,
+   "speed": true,
+   "gear": false
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#6",
+  "crash": {
+   "d": 2005.2,
+   "t": 645.2770419746593
+  },
+  "info": {
+   "d": 1978.23,
+   "d0": 1848.2,
+   "d1": 1991.82,
+   "speed": 181.99,
+   "lean": 59.12,
+   "fb": 0,
+   "thr": 59.6,
+   "gear": 3,
+   "pk": {
+    "lean": 59.12,
+    "fb": 1.8,
+    "frontLock": -9.253993522533884,
+    "rearSpin": 3.257660592487023,
+    "rearAir": 0
+   }
+  },
+  "clean": {
+   "speed": 173.1919191919192,
+   "lean": 59.00969696969697,
+   "fb": 0,
+   "thr": 59.0692307692308,
+   "gear": 4,
+   "n": 4,
+   "pk": {
+    "lean": 59.358217821782176,
+    "fb": 0,
+    "frontLock": -4.129473219691981,
+    "rearSpin": 3.4343747654901495,
+    "rearAir": 0
+   }
+  },
+  "flags": {
+   "frontLock": false,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": false,
+   "lean": false,
+   "speed": true,
+   "gear": true
+  }
+ },
+ {
+  "lap": "2026-12-03_22-54-01.jsonl#r1#6",
+  "crash": {
+   "d": 3125.04,
+   "t": 687.0529266180544
+  },
+  "info": {
+   "d": 3105.59,
+   "d0": 2964.1,
+   "d1": 3115.87,
+   "speed": 153.86,
+   "lean": 28.64,
+   "fb": 18.59,
+   "thr": 25,
+   "gear": 1,
+   "pk": {
+    "lean": 44.88,
+    "fb": 18.59,
+    "frontLock": -47.25481415136588,
+    "rearSpin": 3.123795540056893,
+    "rearAir": 16.29000000000042
+   }
+  },
+  "clean": {
+   "speed": 150.09012048192758,
+   "lean": 27.212409638554444,
+   "fb": 7.335180722891461,
+   "thr": 25,
+   "gear": 1,
+   "n": 4,
+   "pk": {
+    "lean": 27.212409638554444,
+    "fb": 12.259230769230971,
+    "frontLock": -6.23392619598967,
+    "rearSpin": 2.8578878112225152,
+    "rearAir": 6
+   }
+  },
+  "flags": {
+   "frontLock": true,
+   "rearSpin": false,
+   "rearAir": false,
+   "fb": true,
+   "lean": true,
+   "speed": false,
+   "gear": false
+  }
+ }
+]

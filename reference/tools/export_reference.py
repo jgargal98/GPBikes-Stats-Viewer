@@ -10,6 +10,8 @@ reference/expected:
   venues.json          per track: length, sector boundaries, and per lap its sector times,
                        the sectors that cannot set a best, and whether the lap counts
   ideals.json          the two ideal laps per track and bike, with the lap behind each part
+  corners.json         corners of each lap, and every lap through the fastest lap's corners
+  crashes.json         each crash: snapshot, laps without a crash there, values that stand out
   resampled.json.gz    every lap resampled every 2 m of track: time and speed
 
 Usage (from the repository root):
@@ -35,7 +37,8 @@ EXPECTED = ROOT / "reference" / "expected"
 # of the page right before the module publishes its API, lets the export reach it
 HOOK_ANCHOR = "window.GPBTele={render,pickTrack};"
 HOOK = ("window.__gpbReference={T,allLaps,trackLength,resample,sectorFr,officialSplits,"
-        "sectorTimes,badSectors,lapCounts,idealLaps,STEP};")
+        "sectorTimes,badSectors,lapCounts,idealLaps,resampleIdeal,corners,cornerOf,"
+        "crashInfo,cleanAt,crashFlags,offMetres,STEP};")
 
 # Runs in the page: collects every result the reference keeps
 EXPORT_JS = r"""
@@ -65,6 +68,7 @@ EXPORT_JS = r"""
       laps: R.allLaps().filter(l => l.s.venue === venue).map(l => ({
         id: l.id, sectorTimes: nums(R.sectorTimes(l, len, fr)),
         badSectors: R.badSectors(l, len, fr), counts: R.lapCounts(l, len),
+        offMetres: R.offMetres(l, len),
       })),
     };
   });
@@ -72,7 +76,30 @@ EXPORT_JS = r"""
   const ideals = R.idealLaps().map(l => ({
     id: l.id, venue: l.s.venue, vehicle: l.s.vehicle, micro: !!l.micro, time: l.time,
     fr: l.fr, src: l.src.map(x => ({ lap: x.l.id, v: x.v })),
+    t: round(R.resampleIdeal(l, R.trackLength(l.s.venue)).t, 4),
   }));
+
+  // Corners of each lap, and how every lap rides the corners of the track's fastest lap
+  const corners = venueNames.map(venue => {
+    const len = R.trackLength(venue), laps = R.allLaps().filter(l => l.s.venue === venue);
+    const own = {};
+    laps.forEach(l => { own[l.id] = R.corners(R.resample(l, len)).map(c => ({ ...c })); });
+    const fastest = [...laps].sort((x, y) => x.time - y.time)[0];
+    const cs = R.corners(R.resample(fastest, len));
+    const rides = {};
+    laps.forEach(l => { rides[l.id] = cs.map(c => R.cornerOf(l, len, c)); });
+    return { venue, own, reference: fastest.id, rides };
+  });
+
+  // Each crash with its snapshot, the laps without a crash there, and what stands out
+  const crashes = venueNames.flatMap(venue => {
+    const len = R.trackLength(venue);
+    return R.allLaps().filter(l => l.s.venue === venue && l.crashes && l.crashes.length)
+      .flatMap(l => l.crashes.map(c => {
+        const info = R.crashInfo(l, c), clean = R.cleanAt(venue, len, info);
+        return { lap: l.id, crash: c, info, clean, flags: R.crashFlags(info, clean) };
+      }));
+  });
 
   const resampled = venueNames.map(venue => {
     const len = R.trackLength(venue);
@@ -84,7 +111,7 @@ EXPORT_JS = r"""
     return { venue, length: len, step: R.STEP, laps };
   });
 
-  return { sessions, venues, ideals, resampled };
+  return { sessions, venues, ideals, resampled, corners, crashes };
 }
 """
 
@@ -198,7 +225,8 @@ def main() -> None:
 
     files = {"records.json": records, "sessions.json": result["sessions"],
              "venues.json": result["venues"], "ideals.json": result["ideals"],
-             "resampled.json.gz": result["resampled"]}
+             "resampled.json.gz": result["resampled"], "corners.json": result["corners"],
+             "crashes.json": result["crashes"]}
 
     if args.check:
         # Round-trip through JSON so both sides hold the same types

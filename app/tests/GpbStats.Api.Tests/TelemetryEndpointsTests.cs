@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using GpbStats.Core.Laps;
 using GpbStats.Core.Tracks;
+using GpbStats.Infrastructure.Choices;
 using GpbStats.Infrastructure.Sessions;
 using GpbStats.Infrastructure.Telemetry;
 using GpbStats.Tests.Support;
@@ -16,6 +17,7 @@ public sealed class TelemetryEndpointsTests : IDisposable
     private const string BestMonzaLap = "2026-12-02_18-07-42.jsonl#r1#3";
 
     private readonly SessionFolderFixture _folder = new();
+    private readonly string _choicesPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"gpbstats-choices-{Guid.NewGuid()}.json");
     private readonly TelemetryStore _store;
     private readonly ApiRouter _api;
 
@@ -23,10 +25,15 @@ public sealed class TelemetryEndpointsTests : IDisposable
     {
         var sessions = new SessionFolder(Options.Create(new SessionFolderOptions { Path = _folder.Path }), new FakeRecycleBin());
         _store = new TelemetryStore(sessions);
-        _api = new ApiRouter([new TelemetryEndpoints(_store)]);
+        var choices = new UserChoices(Options.Create(new UserChoicesOptions { Path = _choicesPath }));
+        _api = new ApiRouter([new TelemetryEndpoints(_store, choices)]);
     }
 
-    public void Dispose() => _folder.Dispose();
+    public void Dispose()
+    {
+        _folder.Dispose();
+        File.Delete(_choicesPath);
+    }
 
     [Fact]
     public void Tracks_with_laps_come_most_recently_ridden_first()
@@ -64,7 +71,7 @@ public sealed class TelemetryEndpointsTests : IDisposable
         Assert.Equal(LapBinary.ContentType, response.ContentType);
 
         var (header, arrays) = Decode(response.Body);
-        var expected = _store.Load(Monza)!.Resampled(BestMonzaLap)!;
+        var expected = _store.Load(Monza)!.Laps.Single(l => l.Id == BestMonzaLap).Resampled;
         Assert.Equal(expected.Points, header.GetProperty("points").GetInt32());
         // Time, every channel and where the lap was off track
         Assert.Equal(expected.Channels.Count + 2, arrays.Count);
@@ -95,14 +102,87 @@ public sealed class TelemetryEndpointsTests : IDisposable
 
         Assert.Equal("game", map.GetProperty("centreSource").GetString());
         Assert.True(map.GetProperty("surfaceData").GetBoolean());
-        Assert.Equal(map.GetProperty("centreX").GetArrayLength(), _store.Load(Monza)!.Resampled(BestMonzaLap)!.Points);
+        Assert.Equal(map.GetProperty("centreX").GetArrayLength(), _store.Load(Monza)!.Laps.Single(l => l.Id == BestMonzaLap).Resampled.Points);
         Assert.InRange(map.GetProperty("halfWidth").GetDouble(), 4, 10);
         Assert.InRange(map.GetProperty("speedTrap").GetDouble(), 4500, 4600);
         Assert.Equal(5, map.GetProperty("sectorBoundaries").GetArrayLength());
     }
 
+    [Fact]
+    public void An_excluded_lap_stops_counting_and_is_remembered()
+    {
+        Put("/telemetry/excluded", $$"""{"lapId":"{{BestMonzaLap}}","excluded":true}""");
+
+        var lap = LapsOf(Monza).Single(l => l.GetProperty("id").GetString() == BestMonzaLap);
+        Assert.True(lap.GetProperty("excluded").GetBoolean());
+        Assert.False(lap.GetProperty("counts").GetBoolean());
+        Assert.All(lap.GetProperty("badSectors").EnumerateArray(), b => Assert.True(b.GetBoolean()));
+        Assert.Contains(BestMonzaLap, File.ReadAllText(_choicesPath));
+    }
+
+    [Fact]
+    public void A_sector_counted_by_hand_lets_a_lap_that_went_off_count()
+    {
+        const string Wide = "2026-12-02_18-07-42.jsonl#r1#2";
+        var lap = LapsOf(Monza).Single(l => l.GetProperty("id").GetString() == Wide);
+        var bad = lap.GetProperty("autoBadSectors").EnumerateArray().Select(b => b.GetBoolean()).ToList();
+
+        for (var k = 0; k < bad.Count; k++)
+        {
+            if (bad[k])
+            {
+                Put("/telemetry/sector", $$"""{"lapId":"{{Wide}}","sectorCount":4,"sector":{{k}},"leftOut":false}""");
+            }
+        }
+
+        lap = LapsOf(Monza).Single(l => l.GetProperty("id").GetString() == Wide);
+        Assert.Equal(bad.Select(b => b ? false : (bool?)null), lap.GetProperty("sectorChoices").EnumerateArray()
+            .Select(c => c.ValueKind == JsonValueKind.Null ? (bool?)null : c.GetBoolean()));
+        Assert.True(lap.GetProperty("counts").GetBoolean());
+    }
+
+    [Fact]
+    public void Ideal_laps_are_listed_and_open_as_laps()
+    {
+        using var json = Get("/telemetry/laps?track=" + Uri.EscapeDataString(Monza));
+        var ideals = json.RootElement.GetProperty("idealLaps").EnumerateArray().ToList();
+        Assert.NotEmpty(ideals);
+        var ideal = ideals[0];
+        Assert.Equal(ideal.GetProperty("time").GetDouble(), ideal.GetProperty("sectorTimes").EnumerateArray().Sum(t => t.GetDouble()), 6);
+
+        var response = _api.Handle(ApiRequest.Parse("GET",
+            $"/telemetry/lap?track={Uri.EscapeDataString(Monza)}&id={Uri.EscapeDataString(ideal.GetProperty("id").GetString()!)}"));
+        Assert.Equal(200, response.Status);
+    }
+
+    [Fact]
+    public void Corners_of_lap_A_come_with_how_both_laps_ride_them()
+    {
+        using var json = Get($"/telemetry/corners?track={Uri.EscapeDataString(Monza)}&a={Uri.EscapeDataString(BestMonzaLap)}" +
+            $"&b={Uri.EscapeDataString("2026-12-02_18-07-42.jsonl#r1#2")}");
+        var root = json.RootElement;
+        var corners = root.GetProperty("corners").GetArrayLength();
+
+        Assert.InRange(corners, 5, 15);
+        Assert.Equal(corners, root.GetProperty("a").GetArrayLength());
+        Assert.Equal(corners, root.GetProperty("b").GetArrayLength());
+    }
+
+    [Fact]
+    public void Every_crash_on_the_track_is_listed_with_the_laps_that_got_through()
+    {
+        using var json = Get("/telemetry/crashes?track=" + Uri.EscapeDataString(Monza));
+        var crashes = json.RootElement.EnumerateArray().ToList();
+
+        Assert.NotEmpty(crashes);
+        Assert.All(crashes, c => Assert.InRange(c.GetProperty("sector").GetInt32(), 1, 4));
+        Assert.Contains(crashes, c => c.GetProperty("clean").ValueKind != JsonValueKind.Null);
+    }
+
     [Theory]
     [InlineData("/telemetry/laps?track=Nowhere")]
+    [InlineData("/telemetry/corners?track=Monza%201.7&a=nope")]
+    [InlineData("/telemetry/crashes?track=Nowhere")]
     [InlineData("/telemetry/map?track=Nowhere")]
     [InlineData("/telemetry/lap?track=Monza%201.7&id=nope")]
     [InlineData("/telemetry/lap?id=nope")]
@@ -119,6 +199,19 @@ public sealed class TelemetryEndpointsTests : IDisposable
 
         Assert.NotSame(first, _store.Load(Monza));
     }
+
+    private List<JsonElement> LapsOf(string venue)
+    {
+        using var json = Get("/telemetry/laps?track=" + Uri.EscapeDataString(venue));
+        return json.RootElement.GetProperty("sessions").EnumerateArray()
+            .SelectMany(s => s.GetProperty("runs").EnumerateArray())
+            .SelectMany(r => r.GetProperty("laps").EnumerateArray())
+            .Select(l => l.Clone())
+            .ToList();
+    }
+
+    private void Put(string path, string body) =>
+        Assert.Equal(204, _api.Handle(ApiRequest.Parse("PUT", path, Encoding.UTF8.GetBytes(body))).Status);
 
     private JsonDocument Get(string path)
     {

@@ -93,6 +93,8 @@ public sealed class GpbstatsReaderTests
 
         Assert.Null(track.OfficialSplits);
         Assert.Equal([0, 0.25, 0.5, 0.75, 1], track.SectorBoundaries);
+        // The rider can pick another count of equal sectors there
+        Assert.Equal([0, 1 / 3.0, 2 / 3.0, 1], track.Boundaries(3));
     }
 
     private sealed record Sample(int Run, int Lap, double Time, double Distance, double Speed);

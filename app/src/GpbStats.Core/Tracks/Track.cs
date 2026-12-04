@@ -21,7 +21,7 @@ public sealed class Track
         OfficialSplits = MedianSplitDistances(runs.SelectMany(r => r.Laps));
         SectorBoundaries = OfficialSplits is { } splits
             ? [0, .. splits.Select(d => Math.Min(LastBoundaryLimit, d / Length)), 1]
-            : Enumerable.Range(0, FallbackSectors + 1).Select(k => (double)k / FallbackSectors).ToArray();
+            : Equal(FallbackSectors);
         var traps = runs.SelectMany(r => r.Laps).Where(l => l.SpeedTrap is not null).Select(l => l.SpeedTrap!.Distance).ToList();
         SpeedTrapDistance = traps.Count == 0 ? null : JsMath.UpperMedian(traps);
     }
@@ -36,8 +36,20 @@ public sealed class Track
     /// <summary>Where the game's splits are (median over the laps), or null if none was recorded.</summary>
     public IReadOnlyList<double>? OfficialSplits { get; }
 
-    /// <summary>Sector boundaries as fractions of the lap: 0, ..., 1.</summary>
+    /// <summary>
+    /// Sector boundaries as fractions of the lap: 0, ..., 1. The game's splits when recorded,
+    /// otherwise <see cref="FallbackSectors"/> equal sectors.
+    /// </summary>
     public IReadOnlyList<double> SectorBoundaries { get; }
+
+    /// <summary>The game's sectors when recorded; otherwise this many equal ones.</summary>
+    public IReadOnlyList<double> Boundaries(int equalSectors) =>
+        OfficialSplits is not null || equalSectors == FallbackSectors
+            ? SectorBoundaries
+            : Equal(equalSectors);
+
+    /// <summary>Boundaries of <paramref name="count"/> sectors of the same length.</summary>
+    public static double[] Equal(int count) => Enumerable.Range(0, count + 1).Select(k => (double)k / count).ToArray();
 
     public int SectorCount => SectorBoundaries.Count - 1;
 
@@ -51,23 +63,26 @@ public sealed class Track
     /// millisecond; otherwise times come from the resampled lap, and a sector the rider
     /// skipped part of is NaN.
     /// </summary>
-    public double[] SectorTimes(Run run, Lap lap)
+    public double[] SectorTimes(Run run, Lap lap) => SectorTimes(lap, SectorBoundaries, LapResampler.Resample(run, lap, Length));
+
+    /// <summary>Time of each sector between the given boundaries, from the lap resampled on this track.</summary>
+    public double[] SectorTimes(Lap lap, IReadOnlyList<double> boundaries, ResampledLap resampled)
     {
-        if (OfficialSplits is not null && lap.Splits.Count == SectorCount - 1)
+        var count = boundaries.Count - 1;
+        if (OfficialSplits is not null && lap.Splits.Count == count - 1)
         {
             double[] cumulative = [0, .. lap.Splits, lap.Time];
             return cumulative.Skip(1).Select((t, k) => t - cumulative[k]).ToArray();
         }
 
-        var resampled = LapResampler.Resample(run, lap, Length);
-        var times = new double[SectorCount];
+        var times = new double[count];
         double previous = 0;
-        for (var k = 1; k <= SectorCount; k++)
+        for (var k = 1; k <= count; k++)
         {
-            var end = k == SectorCount
+            var end = k == count
                 ? lap.Time
-                : resampled.Time[Math.Min(resampled.Points - 1, (int)JsMath.Round(SectorBoundaries[k] * (resampled.Points - 1)))];
-            double from = SectorBoundaries[k - 1] * Length, to = SectorBoundaries[k] * Length;
+                : resampled.Time[Math.Min(resampled.Points - 1, (int)JsMath.Round(boundaries[k] * (resampled.Points - 1)))];
+            double from = boundaries[k - 1] * Length, to = boundaries[k] * Length;
             var cut = resampled.Jumps.Any(j => j.From < to && j.To > from);
             times[k - 1] = cut ? double.NaN : end - previous;
             previous = end;

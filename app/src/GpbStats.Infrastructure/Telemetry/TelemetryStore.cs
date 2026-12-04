@@ -8,37 +8,35 @@ using GpbStats.Infrastructure.Sessions;
 namespace GpbStats.Infrastructure.Telemetry;
 
 /// <summary>
-/// Everything recorded on one track: its runs, laps resampled on its length, the track and
-/// its model.
+/// Everything recorded on one track: its laps resampled on its length, the track and its
+/// model. Judging the laps depends on the rider's choices, so it is done on request (<see cref="Judge"/>).
 /// </summary>
 public sealed class TrackTelemetry
 {
-    private readonly Dictionary<string, (RunLap Lap, ResampledLap Resampled)> _laps;
-
     internal TrackTelemetry(Track track, IReadOnlyList<RunLap> laps)
     {
         Track = track;
-        Laps = laps;
-        _laps = laps.ToDictionary(l => l.Lap.Id, l => (l, LapResampler.Resample(l.Run, l.Lap, track.Length)));
-        Model = TrackModel.Build(_laps.Values.Select(l => (l.Lap.Run, l.Lap.Lap, l.Resampled)));
+        // The order of the lap pickers: newest session first, then runs and laps as ridden
+        Laps = laps.OrderByDescending(l => l.Run.Event, StringComparer.Ordinal)
+            .ThenBy(l => l.Run.Number)
+            .ThenBy(l => l.Lap.Number)
+            .Select(l => new RiddenLap(l.Run, l.Lap, LapResampler.Resample(l.Run, l.Lap, track.Length)))
+            .ToList();
+        Model = TrackModel.Build(Laps.Select(l => (l.Run, l.Lap, l.Resampled)));
     }
 
     public Track Track { get; }
 
-    /// <summary>Every timed lap, in the order of their runs.</summary>
-    public IReadOnlyList<RunLap> Laps { get; }
+    /// <summary>Every timed lap, newest session first, then runs and laps as ridden.</summary>
+    public IReadOnlyList<RiddenLap> Laps { get; }
 
     /// <summary>Centre line, width and surfaces; null if the track has no clean lap.</summary>
     public TrackModel? Model { get; }
 
-    public ResampledLap? Resampled(string lapId) => _laps.TryGetValue(lapId, out var l) ? l.Resampled : null;
-
-    /// <summary>Sectors of a lap that cannot set a best: cut, or off track (see <see cref="TrackModel"/>).</summary>
-    public bool[] BadSectors(RunLap lap)
-    {
-        var resampled = _laps[lap.Lap.Id].Resampled;
-        return TrackModel.BadSectors(lap.Lap, Model?.OffTrack(resampled), Track.SectorBoundaries);
-    }
+    /// <summary>The laps judged with the rider's choices, split into the track's sectors.</summary>
+    /// <param name="equalSectors">Equal-length sectors to use where the game recorded no splits.</param>
+    public TrackLaps Judge(LapChoices choices, int equalSectors = Track.FallbackSectors) =>
+        new(Track, Laps, Model, choices, Track.Boundaries(equalSectors));
 }
 
 /// <summary>

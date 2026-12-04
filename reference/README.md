@@ -27,8 +27,10 @@ the new code is tested against it.
   |---|---|
   | `records.json` | `records.ini` rows: track, bike, time (s), date (Unix) |
   | `sessions.json` | One entry per run: track, bike, dates, sample rate, and every lap with its time, start and end on the session clock, splits, crashes, speed trap and ECU settings |
-  | `venues.json` | Per track: length, sector boundaries, and per lap its sector times, the sectors that cannot set a best and whether the lap counts |
-  | `ideals.json` | Both ideal laps per track and bike (best sectors, best ~100 m slices) with the lap behind each part |
+  | `venues.json` | Per track: length, sector boundaries, and per lap its sector times, the sectors that cannot set a best, whether the lap counts and its off-track distance |
+  | `ideals.json` | Both ideal laps per track and bike (best sectors, best ~100 m slices) with the lap behind each part and the stitched lap's time |
+  | `corners.json` | Per track: the corners of every lap, and how every lap rides the corners of the fastest one |
+  | `crashes.json` | Every crash: snapshot, peaks, the laps without a crash there and the values that stand out |
   | `resampled.json.gz` | Every lap resampled every 2 m of track: time from the lap start and speed |
 
 - `tools/export_reference.py`: rebuilds `expected/` from `index.html`.
@@ -49,7 +51,10 @@ compares a fresh export with the committed files and fails when they differ: a c
 - `app/tests/GpbStats.Core.Tests` (CI workflow `app`) checks `records.json`, `sessions.json`,
   `venues.json` (length, sector boundaries, sector times, the sectors that cannot set a
   best and whether a lap counts) and `resampled.json.gz`.
-- `ideals.json` is checked when the ideal laps are ported (phase 6 of docs/rewrite.md).
+- The same tests check `ideals.json` (both ideal laps of each bike, the lap behind each
+  part and the stitched lap), `corners.json` (corners of every lap and how each lap rides
+  the fastest lap's corners) and `crashes.json` (snapshot, laps without a crash there and
+  the values that stand out), plus the off-track distance of every lap in `venues.json`.
 
 ## Comparing
 

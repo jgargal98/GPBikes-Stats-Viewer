@@ -115,6 +115,13 @@ export interface TelemetryLapDto {
   cutShort: boolean;
   counts: boolean;
   sectorTimes: (number | null)[];
+  badSectors: boolean[];
+  autoBadSectors: boolean[];
+  shortSectors: boolean[];
+  sectorChoices: (boolean | null)[];
+  excluded: boolean;
+  offMetres: number;
+  minCoverage: number;
   ecuStart: EcuDto | null;
   ecuEnd: EcuDto | null;
   speedTrap: number | null;
@@ -139,7 +146,9 @@ export interface TrackLapsDto {
   length: number;
   step: number;
   sectorBoundaries: number[];
+  officialSectors: boolean;
   sessions: TelemetrySessionDto[];
+  idealLaps: IdealLapDto[];
   defaultA: string | null;
   defaultB: string | null;
 }
@@ -150,4 +159,84 @@ export interface LapHeaderDto {
   step: number;
   trackLength: number;
   channels: string[];
+}
+
+export interface IdealLapDto {
+  id: string;
+  bike: string;
+  slices: boolean;
+  time: number;
+  sectorTimes: number[];
+}
+
+export interface CornerDto {
+  min: number;
+  fast: boolean;
+  from: number;
+  to: number;
+}
+
+export interface CornerRideDto {
+  brakeOn: number | null;
+  brakeSpeed: number | null;
+  peakBrake: number | null;
+  rearAir: number | null;
+  minSpeed: number;
+  gear: number | null;
+  exitSpeed: number;
+  time: number;
+  fell: boolean;
+}
+
+export interface CornersDto {
+  corners: CornerDto[];
+  a: CornerRideDto[];
+  b: CornerRideDto[] | null;
+}
+
+export interface CrashValuesDto {
+  speed: number | null;
+  gear: number | null;
+  throttle: number | null;
+  lean: number | null;
+  peakLean: number | null;
+  peakBrake: number | null;
+  frontLock: number | null;
+  rearSpin: number | null;
+  rearAir: number | null;
+}
+
+export interface CrashFlagsDto {
+  speed: boolean;
+  gear: boolean;
+  peakLean: boolean;
+  peakBrake: boolean;
+  frontLock: boolean;
+  rearSpin: boolean;
+  rearAir: boolean;
+}
+
+export interface CrashDto {
+  lapId: string;
+  lapNumber: number;
+  eventName: string;
+  run: number;
+  at: number;
+  sector: number;
+  values: CrashValuesDto;
+  clean: CrashValuesDto | null;
+  cleanLaps: number;
+  flags: CrashFlagsDto;
+}
+
+export interface ExcludedLapDto {
+  lapId: string;
+  excluded: boolean;
+}
+
+export interface SectorChoiceDto {
+  lapId: string;
+  sectorCount: number;
+  sector: number;
+  leftOut: boolean | null;
 }

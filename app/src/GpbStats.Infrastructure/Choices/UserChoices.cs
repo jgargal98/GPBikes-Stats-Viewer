@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GpbStats.Core.Tracks;
 using Microsoft.Extensions.Options;
 
 namespace GpbStats.Infrastructure.Choices;
@@ -26,7 +27,7 @@ public sealed record Appearance(string Theme, string TextSize)
 
 /// <summary>
 /// What the rider chose in the interface and the app remembers: bike categories set by
-/// hand and the appearance. Kept as JSON next to the app's settings, written on every change.
+/// hand, the appearance, and laps and sectors left out of (or counted for) bests. Kept as JSON next to the app's settings, written on every change.
 /// </summary>
 public sealed class UserChoices
 {
@@ -64,6 +65,47 @@ public sealed class UserChoices
             }
         }
     }
+
+    /// <summary>Laps left out and sectors decided by hand, as <see cref="LapChoices"/>.</summary>
+    public LapChoices Laps
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return new LapChoices(new HashSet<string>(_stored.ExcludedLaps), new Dictionary<string, bool>(_stored.Sectors));
+            }
+        }
+    }
+
+    /// <summary>Leaves a lap out of bests and ideal laps, or counts it again.</summary>
+    public void SetExcluded(string lapId, bool excluded) => Change(s =>
+    {
+        if (excluded)
+        {
+            s.ExcludedLaps.Add(lapId);
+        }
+        else
+        {
+            s.ExcludedLaps.Remove(lapId);
+        }
+    });
+
+    /// <summary>
+    /// Counts a sector (false), leaves it out (true), or with null goes back to the automatic
+    /// verdict. The key is <see cref="LapChoices.SectorKey"/>.
+    /// </summary>
+    public void SetSector(string key, bool? leftOut) => Change(s =>
+    {
+        if (leftOut is { } o)
+        {
+            s.Sectors[key] = o;
+        }
+        else
+        {
+            s.Sectors.Remove(key);
+        }
+    });
 
     /// <summary>Sets a bike's category, or with null goes back to the one from its name.</summary>
     public void SetCategory(string bike, string? category) => Change(s =>
@@ -117,5 +159,10 @@ public sealed class UserChoices
         public Dictionary<string, string> Categories { get; set; } = [];
 
         public Appearance? Appearance { get; set; }
+
+        public HashSet<string> ExcludedLaps { get; set; } = [];
+
+        /// <summary>By sector key: true left out, false counted.</summary>
+        public Dictionary<string, bool> Sectors { get; set; } = [];
     }
 }
