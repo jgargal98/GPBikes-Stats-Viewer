@@ -1,5 +1,71 @@
 [
  {
+  "venue": "Misano World Circuit Marco Simoncelli v1.0",
+  "length": 4219.32,
+  "sectorFr": [
+   0,
+   0.24985305689068382,
+   0.4999288984954922,
+   0.7499691893480467,
+   1
+  ],
+  "officialSplits": [
+   1054.21,
+   2109.36,
+   3164.36
+  ],
+  "laps": [
+   {
+    "id": "2026-12-03_12-11-17.jsonl#r1#1",
+    "sectorTimes": [
+     30.658,
+     23.092,
+     20.686000000000007,
+     28.428999999999988
+    ],
+    "badSectors": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "counts": true
+   },
+   {
+    "id": "2026-12-03_12-11-17.jsonl#r1#2",
+    "sectorTimes": [
+     29.9,
+     23.668,
+     20.804000000000002,
+     28.061000000000007
+    ],
+    "badSectors": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "counts": true
+   },
+   {
+    "id": "2026-12-03_12-11-17.jsonl#r1#3",
+    "sectorTimes": [
+     29.487,
+     22.639,
+     20.154000000000003,
+     28.137
+    ],
+    "badSectors": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "counts": true
+   }
+  ]
+ },
+ {
   "venue": "Monza 1.7",
   "length": 5773.47,
   "sectorFr": [
@@ -268,6 +334,136 @@
      true,
      true,
      false
+    ],
+    "counts": false
+   }
+  ]
+ },
+ {
+  "venue": "Twin Ring Motegi - GP Layout",
+  "length": 4796.29,
+  "sectorFr": [
+   0,
+   0.24983893801250548,
+   0.4998738608382729,
+   0.7499609072845888,
+   1
+  ],
+  "officialSplits": [
+   1198.3,
+   2397.54,
+   3597.03
+  ],
+  "laps": [
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#1",
+    "sectorTimes": [
+     31.145,
+     26.904999999999998,
+     31.519999999999996,
+     27.24300000000001
+    ],
+    "badSectors": [
+     true,
+     false,
+     true,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#2",
+    "sectorTimes": [
+     35.36,
+     27.213,
+     35.886,
+     26.61099999999999
+    ],
+    "badSectors": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#3",
+    "sectorTimes": [
+     27.795,
+     26.708999999999996,
+     31.503000000000007,
+     27.001999999999995
+    ],
+    "badSectors": [
+     false,
+     true,
+     true,
+     true
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#4",
+    "sectorTimes": [
+     36.979,
+     26.715000000000003,
+     29.971000000000004,
+     26.971999999999994
+    ],
+    "badSectors": [
+     false,
+     true,
+     false,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#5",
+    "sectorTimes": [
+     27.327,
+     26.477999999999998,
+     29.615000000000002,
+     26.864000000000004
+    ],
+    "badSectors": [
+     true,
+     true,
+     false,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#6",
+    "sectorTimes": [
+     27.303,
+     49.736000000000004,
+     40.646,
+     27.16300000000001
+    ],
+    "badSectors": [
+     false,
+     true,
+     false,
+     false
+    ],
+    "counts": false
+   },
+   {
+    "id": "2026-12-03_22-54-01.jsonl#r1#7",
+    "sectorTimes": [
+     27.695,
+     27.290999999999997,
+     30.654000000000003,
+     26.982
+    ],
+    "badSectors": [
+     true,
+     true,
+     false,
+     true
     ],
     "counts": false
    }

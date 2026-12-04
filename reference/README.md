@@ -15,9 +15,11 @@ the new code is tested against it.
     | 2026-12-02_16-36-43 | Monza | 1.0 | Two runs with a return to the pits, crashes |
     | 2026-12-02_18-07-42 | Monza | 1.0 | Best Monza lap, crashes |
     | 2026-12-02_19-48-32 | Monza | 1.1 | Latest format: two extra columns the app ignores |
+    | 2026-12-03_12-11-17 | Misano | 1.1 | Second run after the pits whose only lap is untimed |
+    | 2026-12-03_12-43-07 | Aspar | 1.1 | A run with no timed lap |
+    | 2026-12-03_13-01-38 | ADR | 1.1 | An event with no run at all |
+    | 2026-12-03_22-54-01 | Motegi | 1.1 | Seven laps with crashes, a third track |
 
-    More sessions are added as they are recorded: another track, and a session with no
-    timed lap.
   - `records.ini`: the game's personal bests, in its own encoding (Windows-1252).
 - `expected/`: output of the web viewer for those fixtures.
 
