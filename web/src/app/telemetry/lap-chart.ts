@@ -39,14 +39,25 @@ const heights: Record<Panel['height'], number> = { tall: 260, mid: 190, short: 1
   template: `
     <div class="head">
       <span class="label">{{ panel().label }}</span>
+      @if (at(); as d) {
+        <span class="at">{{ d }}</span>
+      }
+    </div>
+    <div #plot class="plot" [style.height.px]="height()">
       @if (readout(); as r) {
-        <span class="at">{{ r.at }}</span>
         @for (v of r.values; track $index) {
-          <span [class]="v.colour">{{ v.text }}</span>
+          <i class="dot" [style.left.px]="r.x" [style.top.px]="v.y" [style.background]="v.dot"></i>
+          <span
+            class="value"
+            [class]="v.colour"
+            [class.left]="r.left"
+            [style.left.px]="r.x"
+            [style.top.px]="v.labelY"
+            >{{ v.text }}</span
+          >
         }
       }
     </div>
-    <div #plot class="plot" [style.height.px]="height()"></div>
   `,
   styles: `
     :host {
@@ -76,7 +87,37 @@ const heights: Record<Panel['height'], number> = { tall: 260, mid: 190, short: 1
       color: var(--text);
     }
     .plot {
+      position: relative;
       cursor: crosshair;
+    }
+    /* Values sit next to the point of each line, right of the cursor or left near the edge */
+    .dot {
+      position: absolute;
+      z-index: 2;
+      width: 7px;
+      height: 7px;
+      margin: -3.5px 0 0 -3.5px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .value {
+      position: absolute;
+      z-index: 2;
+      transform: translate(8px, -50%);
+      font:
+        600 0.75rem ui-monospace,
+        'Cascadia Mono',
+        monospace;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      text-shadow:
+        0 0 3px var(--bg),
+        0 0 3px var(--bg),
+        0 0 2px var(--bg);
+    }
+    .value.left {
+      transform: translate(calc(-100% - 8px), -50%);
     }
   `,
 })
@@ -94,26 +135,18 @@ export class LapChart {
 
   private readonly plotElement = viewChild.required<ElementRef<HTMLElement>>('plot');
   private readonly colours = inject(ChartColoursService).colours;
-  private readonly hovered = signal<number | null>(null);
   private plot: uPlot | null = null;
 
   protected readonly height = computed(() => heights[this.panel().height]);
 
-  /** Distance and values under the cursor, lap A first; grey laps are not listed. */
-  protected readonly readout = computed(() => {
-    const i = this.hovered() ?? this.cursor();
-    if (i === null) {
-      return null;
-    }
-    const decimals = this.panel().decimals;
-    return {
-      at: distance(this.x()[i]),
-      values: this.lines()
-        .filter((l) => l.colour !== 'ghost')
-        .reverse()
-        .map((l) => ({ colour: l.colour, text: l.values[i]?.toFixed(decimals) ?? '—' })),
-    };
+  /** Distance at the cursor. */
+  protected readonly at = computed(() => {
+    const i = this.cursor();
+    return i === null ? null : distance(this.x()[i]);
   });
+
+  /** Values at the cursor, placed by the chart as the cursor moves; grey laps are not listed. */
+  protected readonly readout = signal<Readout | null>(null);
 
   constructor() {
     // A new chart for new data or colours; only the scale moves when another chart zooms
@@ -155,6 +188,7 @@ export class LapChart {
         legend: { show: false },
         cursor: {
           sync: { key: syncKey },
+          y: false,
           drag: { x: true, y: false, setScale: true },
           points: { show: false },
         },
@@ -186,13 +220,15 @@ export class LapChart {
           setCursor: [
             (u) => {
               const i = u.cursor.idx ?? null;
-              this.hovered.set(i);
+              this.readout.set(this.place(u, i, panel, lines, colours));
               if (i !== untracked(() => this.cursor())) {
                 this.cursorChange.emit(i);
               }
             },
           ],
           setScale: [(u, key) => key === 'x' && this.reportZoom(u)],
+          // A difference between laps has its zero marked, so it reads as ahead or behind
+          drawAxes: panel.difference ? [(u) => drawZero(u, colours.muted)] : [],
         },
       },
       [x, ...lines.map((l) => l.values)] as uPlot.AlignedData,
@@ -211,6 +247,44 @@ export class LapChart {
     if (u.scales['x'].min !== min || u.scales['x'].max !== max) {
       u.setScale('x', { min, max });
     }
+  }
+
+  // Each value next to its line's point at the cursor; close ones are pushed apart
+  private place(
+    u: uPlot,
+    i: number | null,
+    panel: Panel,
+    lines: ChartLine[],
+    colours: ChartColours,
+  ): Readout | null {
+    const left = u.cursor.left ?? -1;
+    if (i === null || left < 0) {
+      return null;
+    }
+    const [plot, over] = [
+      this.plotElement().nativeElement.getBoundingClientRect(),
+      u.over.getBoundingClientRect(),
+    ];
+    const [dx, dy, height] = [over.left - plot.left, over.top - plot.top, over.height];
+    const values = lines
+      .map((l) => ({ line: l, v: l.values[i] }))
+      .filter(({ line, v }) => line.colour !== 'ghost' && Number.isFinite(v))
+      .reverse()
+      .map(({ line, v }) => ({
+        colour: line.colour,
+        dot: colours[line.colour],
+        text: panel.difference ? signed(v, panel.decimals) : v.toFixed(panel.decimals),
+        y: dy + u.valToPos(v, 'y'),
+        labelY: 0,
+      }));
+    const gap = 14;
+    const sorted = [...values].sort((p, q) => p.y - q.y);
+    sorted.forEach((v, k) => (v.labelY = k ? Math.max(v.y, sorted[k - 1].labelY + gap) : v.y));
+    const overflow = (sorted.at(-1)?.labelY ?? 0) - (dy + height - 8);
+    for (const v of sorted) {
+      v.labelY = Math.max(dy + 8, v.labelY - Math.max(0, overflow));
+    }
+    return { x: dx + left, left: left > over.width - 90, values };
   }
 
   private applyCursor(i: number | null): void {
@@ -236,6 +310,37 @@ export class LapChart {
   private size(): { width: number; height: number } {
     return { width: this.plotElement().nativeElement.clientWidth, height: this.height() };
   }
+}
+
+/** Values at the cursor, in the plot's own coordinates. */
+interface Readout {
+  x: number;
+  /** Near the right edge the values go left of the cursor. */
+  left: boolean;
+  values: { colour: ChartLine['colour']; dot: string; text: string; y: number; labelY: number }[];
+}
+
+// A line across the chart at zero
+function drawZero(u: uPlot, colour: string): void {
+  const y = Math.round(u.valToPos(0, 'y', true));
+  const { left, top, width, height } = u.bbox;
+  if (y < top || y > top + height) {
+    return;
+  }
+  const ctx = u.ctx;
+  ctx.save();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = Math.max(1, devicePixelRatio);
+  ctx.beginPath();
+  ctx.moveTo(left, y);
+  ctx.lineTo(left + width, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** e.g. 0.25 -> "+0.250", -1 -> "−1.000". */
+function signed(v: number, decimals: number): string {
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(decimals)}`;
 }
 
 /** Ends of the value axis: the panel's fixed ones, or the data's with a little room. */

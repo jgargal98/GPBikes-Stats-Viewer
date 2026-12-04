@@ -7,7 +7,8 @@
 }
 
 .pair .field {
-  flex: 1 1 320px;
+  flex: 0 1 420px;
+  min-width: 260px;
 }
 
 label,

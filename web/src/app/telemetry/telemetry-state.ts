@@ -1,7 +1,8 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, forkJoin, shareReplay } from 'rxjs';
 import { HostEvents } from '../core/host-events';
+import { SelectedTrack, sameTrack } from '../core/selected-track';
 import { LapData } from './lap-data';
 import { GhostMode, LapEntry, ghostIds, lapEntries, setups, withSetup } from './lap-list';
 import { groups } from './panels';
@@ -21,8 +22,12 @@ export class TelemetryState {
 
   readonly tracks = rxResource({ stream: () => this.api.tracks() });
 
-  private readonly pickedTrack = signal<string | null>(null);
-  readonly track = computed(() => this.pickedTrack() ?? this.tracks.value()?.[0]?.venue ?? null);
+  private readonly selected = inject(SelectedTrack);
+  /** The track picked here or in the Track tab, else the one ridden last. */
+  readonly track = computed(() => {
+    const tracks = this.tracks.value() ?? [];
+    return (sameTrack(tracks, this.selected.name(), (t) => t.venue) ?? tracks[0])?.venue ?? null;
+  });
   readonly laps = rxResource({
     params: () => this.track() ?? undefined,
     stream: ({ params }) => this.api.laps(params),
@@ -37,7 +42,11 @@ export class TelemetryState {
   /** Every lap of the track and those of the setup picked, which the pickers offer. */
   readonly entries = computed(() => lapEntries(this.laps.value()));
   readonly setups = computed(() => setups(this.entries()));
-  readonly setup = signal<string | null>(null);
+  /** Setup filter; back to every setup on another track. */
+  readonly setup = linkedSignal<string | null>(() => {
+    this.track();
+    return null;
+  });
   readonly offered = computed(() => withSetup(this.entries(), this.setup()));
 
   private readonly pickedA = signal<string | null>(null);
@@ -48,9 +57,16 @@ export class TelemetryState {
 
   readonly ghostMode = signal<GhostMode>('none');
   readonly group = signal(groups[0].id);
-  readonly zoom = signal<Zoom>(null);
+  /** Whole lap again on another track. */
+  readonly zoom = linkedSignal<Zoom>(() => {
+    this.track();
+    return null;
+  });
   /** Point of the lap under the cursor, shared by the charts and the map. */
-  readonly cursor = signal<number | null>(null);
+  readonly cursor = linkedSignal<number | null>(() => {
+    this.track();
+    return null;
+  });
 
   readonly lapA = rxResource({
     params: () => this.lapParams(this.a()),
@@ -83,12 +99,9 @@ export class TelemetryState {
     });
   }
 
+  /** Laps A and B start again from the track's suggestion, since lap ids are per track. */
   pickTrack(track: string): void {
-    this.pickedTrack.set(track);
-    this.pickedA.set(null);
-    this.pickedB.set(null);
-    this.setup.set(null);
-    this.zoom.set(null);
+    this.selected.pick(track);
   }
 
   pickA(id: string): void {

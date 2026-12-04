@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
 import { TelemetryTrackDto } from '../api/types';
 import { HostEvents, HostMessage } from '../core/host-events';
+import { SelectedTrack } from '../core/selected-track';
 import { ChartLine, LapChart } from './lap-chart';
 import { decodeLap } from './lap-data';
 import { Panel } from './panels';
@@ -47,8 +48,16 @@ class FakeApi {
       sectorBoundaries: [0, 0.5, 1],
       speedTrap: null,
     });
-  tracks = () => of<TelemetryTrackDto[]>([{ venue: 'Monza', laps: 5, lastRidden: null }]);
-  laps = () => of(monzaLaps);
+  opened: string[] = [];
+  tracks = () =>
+    of<TelemetryTrackDto[]>([
+      { venue: 'Monza', laps: 5, lastRidden: null },
+      { venue: 'Misano', laps: 0, lastRidden: null },
+    ]);
+  laps = (track: string) => {
+    this.opened.push(track);
+    return of(monzaLaps);
+  };
   lap = (_track: string, id: string) => {
     this.read.push(id);
     const t = lapTimes[id];
@@ -204,6 +213,15 @@ describe('TelemetryView', () => {
       .componentInstance as FakeMap;
     expect(map.cursor()).toBe(1);
     expect(charts().every((c) => c.cursor() === 1)).toBe(true);
+  });
+
+  it('opens the last ridden track, then the one picked in the Track tab', async () => {
+    const { update } = await render();
+    expect(api.opened).toEqual(['Monza']);
+
+    TestBed.inject(SelectedTrack).pick('MISANO');
+    await update();
+    expect(api.opened.at(-1)).toBe('Misano');
   });
 
   it('compares nothing when lap B is set to none', async () => {

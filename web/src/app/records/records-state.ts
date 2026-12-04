@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { HostEvents } from '../core/host-events';
+import { SelectedTrack, sameTrack } from '../core/selected-track';
+import { TelemetryState } from '../telemetry/telemetry-state';
 import { RecordsApi } from './records-api';
 
 /**
@@ -14,8 +16,22 @@ export class RecordsState {
 
   readonly summary = rxResource({ stream: () => this.api.summary() });
 
-  private readonly pickedTrack = signal<string | null>(null);
-  readonly track = computed(() => this.pickedTrack() ?? this.summary.value()?.latestTrack ?? null);
+  private readonly selected = inject(SelectedTrack);
+  private readonly telemetry = inject(TelemetryState);
+  /**
+   * The track picked here or in the Telemetry tab; else the one open in Telemetry (the
+   * last ridden), else the one of the newest best.
+   */
+  readonly track = computed(() => {
+    const tracks = this.summary.value()?.tracks ?? [];
+    const name = (t: string) => t;
+    return (
+      sameTrack(tracks, this.selected.name(), name) ??
+      sameTrack(tracks, this.telemetry.track(), name) ??
+      this.summary.value()?.latestTrack ??
+      null
+    );
+  });
   readonly trackRecords = rxResource({
     params: () => this.track() ?? undefined,
     stream: ({ params }) => this.api.track(params),
@@ -39,7 +55,7 @@ export class RecordsState {
   }
 
   pickTrack(track: string): void {
-    this.pickedTrack.set(track);
+    this.selected.pick(track);
   }
 
   pickA(bike: string): void {

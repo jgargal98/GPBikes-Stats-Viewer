@@ -1,9 +1,11 @@
-import { Type } from '@angular/core';
+import { Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
 import { DuelDto, RecordsDto, TrackRecordsDto } from '../api/types';
 import { HostEvents, HostMessage } from '../core/host-events';
 import { Navigation } from '../core/navigation';
+import { SelectedTrack } from '../core/selected-track';
+import { TelemetryState } from '../telemetry/telemetry-state';
 import { DuelView } from './duel-view';
 import { RecordsApi } from './records-api';
 import { TrackView } from './track-view';
@@ -65,13 +67,17 @@ class FakeApi {
 
 describe('records views', () => {
   let api: FakeApi;
+  let telemetryTrack: ReturnType<typeof signal<string | null>>;
 
   beforeEach(() => {
     api = new FakeApi();
+    telemetryTrack = signal<string | null>(null);
     TestBed.configureTestingModule({
       providers: [
         { provide: RecordsApi, useValue: api },
         { provide: HostEvents, useValue: { recordsChanged: new Subject<HostMessage>() } },
+        // The track open in Telemetry, which the Track tab shows until another is picked
+        { provide: TelemetryState, useValue: { track: telemetryTrack } },
       ],
     });
   });
@@ -93,6 +99,18 @@ describe('records views', () => {
       '1:40.000',
       '1:47.609',
     ]);
+  });
+
+  it('shows the track open in Telemetry and shares the one picked here', async () => {
+    api.track = (name?: string) => of({ ...monza, track: name ?? 'Monza' });
+    telemetryTrack.set('monza ');
+    const { page } = await render(TrackView);
+    expect(page.querySelector('h2')?.textContent).toContain('Monza:');
+
+    const select = page.querySelector('.controls select') as HTMLSelectElement;
+    select.value = 'Monza';
+    select.dispatchEvent(new Event('change'));
+    expect(TestBed.inject(SelectedTrack).name()).toBe('Monza');
   });
 
   it('filters the table by category with gaps within it', async () => {

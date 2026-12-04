@@ -69,3 +69,10 @@ button {
 button:hover {
   border-color: var(--muted);
 }
+
+/* The stretch being selected while dragging across a chart (drawn by uPlot) */
+.uplot .u-select {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-left: 1px solid var(--accent);
+  border-right: 1px solid var(--accent);
+}
