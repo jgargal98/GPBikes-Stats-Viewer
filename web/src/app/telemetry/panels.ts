@@ -61,7 +61,17 @@ export const groups: PanelGroup[] = [
     id: 'riding',
     label: 'Riding',
     panels: [
-      { id: 'thr', label: 'Throttle %', key: 'thr', min: 0, max: 100, decimals: 0, height: 'mid' },
+      // What the rider asks: the throttle the engine gets also has the ECU's auto-blip on
+      // downshifts and its cuts, which the electronics tab shows
+      {
+        id: 'thr',
+        label: 'Throttle % (rider)',
+        calc: riderThrottle,
+        min: 0,
+        max: 100,
+        decimals: 0,
+        height: 'mid',
+      },
       { id: 'fb', label: 'Front brake bar', key: 'fb', min: 0, decimals: 1, height: 'mid' },
       { id: 'rb', label: 'Rear brake bar', key: 'rb', min: 0, decimals: 1, height: 'mid' },
       {
@@ -235,6 +245,11 @@ export function lapStats(
     full += thr[i] >= 98 ? 1 : 0;
   }
   return { top, lowest, fullThrottle: (full / lap.points) * 100 };
+}
+
+// The rider's throttle; the applied one for logs that lack it
+function riderThrottle(lap: LapData): Series | null {
+  return lap.channels['inthr'] ?? lap.channels['thr'] ?? null;
 }
 
 // Throttle asked minus applied, only where the given aid is acting, so quickshifter cuts

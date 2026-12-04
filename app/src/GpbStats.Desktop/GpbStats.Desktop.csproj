@@ -9,6 +9,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>GpbStats</AssemblyName>
     <RootNamespace>GpbStats.Desktop</RootNamespace>
+    <!-- Icon of the executable, the window and the taskbar -->
+    <ApplicationIcon>GpbStats.ico</ApplicationIcon>
     <!-- One self-contained executable: nothing to install on the rider's PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -29,6 +31,10 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
     <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="GpbStats.ico" />
   </ItemGroup>
 
   <!-- The built Angular interface travels inside the executable (npm run build in web/ first) -->

@@ -25,6 +25,13 @@ describe('panels', () => {
     expect(seriesOf(panel('rb'), l)).toBeNull();
   });
 
+  it('shows the rider’s throttle, without the auto-blip on downshifts', () => {
+    const l = lap([0, 1], { inthr: [0, 0], thr: [0, 18] });
+
+    expect(seriesOf(panel('thr'), l)).toBeNull();
+    expect(seriesOf(panel('thr'), lap([0, 1], { thr: [0, 18] }))).not.toBeNull();
+  });
+
   it('counts the throttle traction control takes only while it acts', () => {
     const l = lap([0, 1, 2], {
       inthr: [100, 100, 100],

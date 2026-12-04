@@ -234,6 +234,8 @@ export class LapChart {
       [x, ...lines.map((l) => l.values)] as uPlot.AlignedData,
       element,
     );
+    // The horizontal wheel (or shift + wheel) slides a zoomed stretch along the lap
+    this.plot.over.addEventListener('wheel', (e) => this.pan(e), { passive: false });
     this.applyZoom(untracked(() => this.zoom()));
   }
 
@@ -246,6 +248,26 @@ export class LapChart {
     const [min, max] = zoom ?? [x[0], x[x.length - 1]];
     if (u.scales['x'].min !== min || u.scales['x'].max !== max) {
       u.setScale('x', { min, max });
+    }
+  }
+
+  private pan(e: WheelEvent): void {
+    const [u, zoom] = [this.plot, this.zoom()];
+    if (!u || !zoom || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) {
+      return;
+    }
+    e.preventDefault();
+    const x = u.data[0];
+    const [first, last] = [x[0], x[x.length - 1]];
+    const width = zoom[1] - zoom[0];
+    // Pixels across the chart, or lines of about 40 px
+    const pixels = e.deltaX * (e.deltaMode === 1 ? 40 : 1);
+    const from = Math.max(
+      first,
+      Math.min(last - width, zoom[0] + (pixels * width) / u.over.clientWidth),
+    );
+    if (from !== zoom[0]) {
+      this.zoomChange.emit([from, from + width]);
     }
   }
 
