@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using GpbStats.Core.Gpbstats;
 using GpbStats.Core.Sessions;
+using GpbStats.Tests.Support;
 
 namespace GpbStats.Core.Tests.Reference;
 
@@ -14,7 +15,7 @@ public sealed class ReferenceData
 {
     public ReferenceData()
     {
-        Root = FindReferenceFolder();
+        Root = ReferencePaths.Reference;
         Runs = ReadRuns();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         RecordsIniText = Encoding.GetEncoding(1252).GetString(File.ReadAllBytes(Path.Combine(Root, "fixtures", "records.ini")));
@@ -60,20 +61,6 @@ public sealed class ReferenceData
         using var gzip = new GZipStream(File.OpenRead(path), CompressionMode.Decompress);
         using var reader = new StreamReader(gzip, Encoding.UTF8);
         return reader.ReadToEnd();
-    }
-
-    private static string FindReferenceFolder()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            var candidate = Path.Combine(dir.FullName, "reference", "expected");
-            if (Directory.Exists(candidate))
-            {
-                return Path.Combine(dir.FullName, "reference");
-            }
-        }
-
-        throw new DirectoryNotFoundException("reference/ not found above the test output folder");
     }
 }
 

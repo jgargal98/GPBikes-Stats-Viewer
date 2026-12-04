@@ -1,6 +1,10 @@
 <Project>
-  <!-- Helpers for tests that need a sessions folder; read after the project, which sets UsesSessionFolder -->
+  <!-- Test helpers: paths for every project, the sessions folder for those that set UsesSessionFolder
+       (read after the project, so its setting is known) -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Support/ReferencePaths.cs" LinkBase="Support" />
+  </ItemGroup>
   <ItemGroup Condition="'$(UsesSessionFolder)' == 'true'">
-    <Compile Include="$(MSBuildThisFileDirectory)Support/*.cs" LinkBase="Support" />
+    <Compile Include="$(MSBuildThisFileDirectory)Support/SessionFolderFixture.cs" LinkBase="Support" />
   </ItemGroup>
 </Project>
