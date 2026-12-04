@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain and pure calculations: no disk, UI or WebView2 (docs/rewrite.md) -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="GpbStats.Core.Tests" />
+  </ItemGroup>
+
+</Project>

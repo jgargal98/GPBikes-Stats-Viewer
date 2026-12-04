@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GpbStats.Core/GpbStats.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GpbStats.Core.Tests/GpbStats.Core.Tests.csproj" />
+  </Folder>
+</Solution>

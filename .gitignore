@@ -2,3 +2,8 @@
 records_data.js
 telemetry_data.js
 plugin/build/
+
+# .NET build output
+app/**/bin/
+app/**/obj/
+app/**/TestResults/
