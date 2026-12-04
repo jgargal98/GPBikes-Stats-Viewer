@@ -65,6 +65,7 @@ How the comparison works:
 | `config/telemetry.ini` | Suggested settings for the game's telemetry plugin. |
 | `Open records.bat` | Double-click launcher for the script. |
 | `records_data.js`, `telemetry_data.js` | Generated locally, ignored by Git. |
+| `app/` | The desktop rewrite: .NET solution (`GpbStats.slnx`) with the core library and its tests. |
 | `reference/` | Real sessions and this page's results for them, the reference for the desktop rewrite. |
 | `docs/` | The desktop rewrite plan and its decision records. |
 

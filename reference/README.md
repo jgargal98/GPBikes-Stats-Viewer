@@ -44,6 +44,14 @@ It needs Chrome (or `playwright install chromium`). CI runs it with `--check`, w
 compares a fresh export with the committed files and fails when they differ: a change to
 `index.html` that changes results must come with the new expected files.
 
+## Who checks what
+
+- `app/tests/GpbStats.Core.Tests` (CI workflow `app`) checks `records.json`, `sessions.json`,
+  the length, sector boundaries and sector times in `venues.json`, and `resampled.json.gz`.
+- The sectors that cannot set a best, whether a lap counts, and `ideals.json` depend on the
+  track model and the off-track rules; they are checked when those are ported (phases 5
+  and 6 of docs/rewrite.md).
+
 ## Comparing
 
 Times are seconds as doubles; compare with a tolerance of 1e-6 s. Resampled time is

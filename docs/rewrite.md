@@ -31,9 +31,9 @@ Each phase is a branch and a pull request that passes CI, and ends with somethin
 works.
 
 0. **Reference.** Real sessions and what the web viewer computes from them, in
-   [reference/](../reference/README.md).
+   [reference/](../reference/README.md). *Done.*
 1. **Core in C#.** Reading sessions and records: game clock, laps, sectors, crashes, ECU,
-   resampling. Must reproduce the reference.
+   resampling. Must reproduce the reference. *Done: `app/src/GpbStats.Core`.*
 2. **App shell.** Window with WebView2, internal API, folder watching; a minimal Angular
    page listing sessions that updates when a new one is recorded.
 3. **Track tab.** Records.
