@@ -33,11 +33,11 @@ works.
 0. **Reference.** Real sessions and what the web viewer computes from them, in
    [reference/](../reference/README.md). *Done.*
 1. **Core in C#.** Reading sessions and records: game clock, laps, sectors, crashes, ECU,
-   resampling. Must reproduce the reference. *Done: `app/src/GpbStats.Core`.* Then each
-   run's conditions from the `run` records: session type, weather, air and track
-   temperature, setup name. The session type means something different in testing events
-   (only "in progress") and race events (practice, qualifying, warm-up, race), so it is
-   read together with the event type in the header.
+   resampling. Must reproduce the reference. Also each run's conditions from the `run`
+   records: session type, weather, air and track temperature, setup name. The session
+   type means something different in testing events (only "in progress") and race events
+   (practice, qualifying, warm-up, race), so it is read together with the event type in
+   the header. *Done: `app/src/GpbStats.Core`.*
 2. **App shell.** Window with WebView2, internal API, folder watching; a minimal Angular
    page listing sessions that updates when a new one is recorded. Sessions can be
    deleted from the list (both files together, to the Recycle Bin, after a confirmation).

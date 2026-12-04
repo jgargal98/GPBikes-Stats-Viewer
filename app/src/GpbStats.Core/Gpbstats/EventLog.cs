@@ -4,10 +4,15 @@ using GpbStats.Core.Timing;
 namespace GpbStats.Core.Gpbstats;
 
 /// <summary>Header of a gpbstats event log: what was ridden, where, and by whom.</summary>
-public sealed record EventHeader(string? At, string? Plugin, string? Rider, string? Bike, string? Track, double TrackLength);
+/// <param name="EventType">1 testing, 2 race.</param>
+public sealed record EventHeader(string? At, string? Plugin, string? Rider, string? Bike, string? Track, double TrackLength, int? EventType);
 
 /// <summary>One exit from the pits; the on-track clock starts again at each one.</summary>
-public sealed record RunStart(int Number, string? At);
+/// <param name="Session">Session code, read with the event type (<see cref="Sessions.RunConditions"/>).</param>
+/// <param name="Conditions">0 sunny, 1 cloudy, 2 rainy.</param>
+/// <param name="Setup">Setup file name as the game reports it.</param>
+public sealed record RunStart(int Number, string? At, int Session, int Conditions, double AirTemperature,
+    double TrackTemperature, string? Setup);
 
 /// <summary>A timing event of a run, at on-track time T.</summary>
 public abstract record TimingEvent(int Run, double T);
@@ -68,10 +73,11 @@ public sealed class EventLog
             {
                 case "event":
                     header ??= new EventHeader(e.String("at"), e.String("plugin"), e.String("rider"),
-                        e.String("bike"), e.String("track"), e.Number("trackLength"));
+                        e.String("bike"), e.String("track"), e.Number("trackLength"), e.OptionalInt("eventType"));
                     break;
                 case "run":
-                    runs.Add(new RunStart(e.Int("run"), e.String("at")));
+                    runs.Add(new RunStart(e.Int("run"), e.String("at"), e.Int("session"), e.Int("conditions"),
+                        e.Number("airTemp"), e.Number("trackTemp"), e.String("setup")));
                     break;
                 case "split":
                     timing.Add(new SplitTime(e.Int("run"), e.Time(), e.OptionalNumber("d"), e.Int("timeMs")));
@@ -143,7 +149,9 @@ public sealed class EventLog
 
         public double Number(string name) => OptionalNumber(name) ?? double.NaN;
 
-        public int Int(string name) => (int)(OptionalNumber(name) ?? 0);
+        public int Int(string name) => OptionalInt(name) ?? 0;
+
+        public int? OptionalInt(string name) => (int?)OptionalNumber(name);
 
         public double Time() => GameClock.ToRealTime(Number("t"));
     }

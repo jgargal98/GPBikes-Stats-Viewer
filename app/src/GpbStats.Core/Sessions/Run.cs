@@ -24,6 +24,9 @@ public sealed class Run
     /// <summary>When this run started, as the plugin wrote it (local time, ISO 8601).</summary>
     public required string? RunStart { get; init; }
 
+    /// <summary>Session type, weather, temperatures and setup.</summary>
+    public required RunConditions Conditions { get; init; }
+
     /// <summary>Samples per second, measured from the telemetry.</summary>
     public required int SampleRate { get; init; }
 

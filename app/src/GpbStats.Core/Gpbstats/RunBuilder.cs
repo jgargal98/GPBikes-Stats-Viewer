@@ -34,6 +34,8 @@ internal static class RunBuilder
             Vehicle = WithoutQuotes(header.Bike),
             EventStart = header.At ?? start.At,
             RunStart = start.At,
+            Conditions = RunConditions.FromCodes(header.EventType, start.Session, start.Conditions,
+                start.AirTemperature, start.TrackTemperature, start.Setup),
             SampleRate = (int)JsMath.Round((recorded.Length - 1) / Math.Max(1e-6, recorded[^1] - recorded[0])),
             Telemetry = telemetry,
             Laps = laps,
