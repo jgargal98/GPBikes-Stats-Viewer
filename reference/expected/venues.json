@@ -92,10 +92,10 @@
     "badSectors": [
      false,
      false,
-     true,
+     false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#2",
@@ -107,11 +107,11 @@
     ],
     "badSectors": [
      false,
-     true,
+     false,
      false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#3",
@@ -123,11 +123,11 @@
     ],
     "badSectors": [
      false,
-     true,
-     true,
+     false,
+     false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_19-48-32.jsonl#r1#4",
@@ -139,11 +139,11 @@
     ],
     "badSectors": [
      false,
-     true,
-     true,
+     false,
+     false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#1",
@@ -156,10 +156,10 @@
     "badSectors": [
      false,
      false,
-     true,
-     true
+     false,
+     false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#2",
@@ -188,10 +188,10 @@
     "badSectors": [
      false,
      false,
-     true,
+     false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_18-07-42.jsonl#r1#4",
@@ -203,11 +203,11 @@
     ],
     "badSectors": [
      false,
-     true,
-     true,
-     true
+     false,
+     false,
+     false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#1",
@@ -219,11 +219,11 @@
     ],
     "badSectors": [
      false,
-     true,
-     true,
-     true
+     false,
+     false,
+     false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r1#2",
@@ -250,10 +250,10 @@
      23.923000000000002
     ],
     "badSectors": [
-     true,
+     false,
      false,
      true,
-     true
+     false
     ],
     "counts": false
    },
@@ -267,11 +267,11 @@
     ],
     "badSectors": [
      false,
-     true,
-     true,
+     false,
+     false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-02_16-36-43.jsonl#r2#6",
@@ -300,7 +300,7 @@
     "badSectors": [
      true,
      true,
-     true,
+     false,
      false
     ],
     "counts": false
@@ -315,9 +315,9 @@
     ],
     "badSectors": [
      true,
-     true,
-     true,
-     true
+     false,
+     false,
+     false
     ],
     "counts": false
    },
@@ -332,7 +332,7 @@
     "badSectors": [
      true,
      true,
-     true,
+     false,
      false
     ],
     "counts": false
@@ -381,7 +381,7 @@
     ],
     "badSectors": [
      true,
-     true,
+     false,
      true,
      true
     ],
@@ -413,11 +413,11 @@
     ],
     "badSectors": [
      false,
-     true,
+     false,
      false,
      false
     ],
-    "counts": false
+    "counts": true
    },
    {
     "id": "2026-12-03_22-54-01.jsonl#r1#5",

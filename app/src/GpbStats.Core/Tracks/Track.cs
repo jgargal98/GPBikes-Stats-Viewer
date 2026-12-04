@@ -22,6 +22,8 @@ public sealed class Track
         SectorBoundaries = OfficialSplits is { } splits
             ? [0, .. splits.Select(d => Math.Min(LastBoundaryLimit, d / Length)), 1]
             : Enumerable.Range(0, FallbackSectors + 1).Select(k => (double)k / FallbackSectors).ToArray();
+        var traps = runs.SelectMany(r => r.Laps).Where(l => l.SpeedTrap is not null).Select(l => l.SpeedTrap!.Distance).ToList();
+        SpeedTrapDistance = traps.Count == 0 ? null : JsMath.UpperMedian(traps);
     }
 
     public string Venue { get; }
@@ -38,6 +40,9 @@ public sealed class Track
     public IReadOnlyList<double> SectorBoundaries { get; }
 
     public int SectorCount => SectorBoundaries.Count - 1;
+
+    /// <summary>Where the speed trap is (median of the readings), metres; null without readings.</summary>
+    public double? SpeedTrapDistance { get; }
 
     public static Track Of(string venue, IEnumerable<Run> runs) => new(venue, runs.Where(r => r.Venue == venue).ToList());
 

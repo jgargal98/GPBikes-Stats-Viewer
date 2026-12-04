@@ -1320,15 +1320,21 @@ function trackModel(venue,len){
     const c=alignCentre(centreFromSegments(seg),{x:cx,y:cy},n);let e=0;for(let i=0;i<n;i++)e+=Math.hypot(c.cx[i]-cx[i],c.cy[i]-cy[i]);
     if(e/n<20){cx=c.cx;cy=c.cy;source="game"}
   }
-  // Surfaces: the most ridden one is the track, the next the kerbs; 0 means a wheel in the air
-  const count={};rs.forEach(r=>{if(r.matr)r.matr.forEach(m=>{if(m)count[m]=(count[m]||0)+1})});
-  const order=Object.keys(count).sort((a,b)=>count[b]-count[a]).map(Number);
-  const mats=order.length?{main:order[0],kerb:order[1]}:null;
+  // Surfaces: the most ridden one is the track and the next its kerbs; 0 means a wheel in
+  // the air. Some tracks have a second kind of kerb (Monza's surface 7, Motegi's 9): any
+  // other surface ridden at least 0.25% of the time no more than 0.5 m further from the
+  // centre line than the kerbs is one too. Grass and painted run-off lie further out.
+  const count={};let ridden=0;rs.forEach(r=>{if(r.matr&&r.matf)for(let i=1;i<n-1;i++){const m=r.matr[i];if(m){count[m]=(count[m]||0)+1;ridden++}}});
+  const order=Object.keys(count).map(Number).sort((a,b)=>count[b]-count[a]||a-b);
+  const lateral=(r,i)=>{const tx=cx[i+1]-cx[i-1],ty=cy[i+1]-cy[i-1],tl=Math.hypot(tx,ty)||1;return Math.abs(((r.x[i]-cx[i])*-ty+(r.y[i]-cy[i])*tx)/tl)};
+  const dist={};rs.forEach(r=>{if(r.matr&&r.matf)for(let i=1;i<n-1;i++)if(r.matr[i]===r.matf[i])(dist[r.matr[i]]??=[]).push(lateral(r,i))});
+  const median=v=>{const w=[...v].sort((a,b)=>a-b);return w[w.length>>1]};
+  const kerbDist=order.length>1&&dist[order[1]]?median(dist[order[1]]):NaN;
+  const mats=order.length?{main:order[0],track:new Set([...order.slice(0,2),...order.slice(2).filter(m=>count[m]/ridden>=.0025&&dist[m]&&median(dist[m])<=kerbDist+.5)])}:null;
   // Half width: how far from the centre line the laps go while on the track surface
   const off=[];rs.forEach(r=>{for(let i=1;i<n-1;i++){
     if(mats&&(r.matr[i]!==mats.main||r.matf[i]!==mats.main))continue;
-    const tx=cx[i+1]-cx[i-1],ty=cy[i+1]-cy[i-1],tl=Math.hypot(tx,ty)||1;
-    off.push(Math.abs(((r.x[i]-cx[i])*-ty+(r.y[i]-cy[i])*tx)/tl))}});
+    off.push(lateral(r,i))}});
   off.sort((a,b)=>a-b);
   const half=Math.max(4,Math.min(10,off.length?off[Math.floor(off.length*.97)]:6));
   return T.tm[key]={cx,cy,half,mats,source};
@@ -1344,7 +1350,7 @@ function offMetres(l,len){
 // still counts and one wheel on the kerb keeps the bike on track.
 function offTrack(r,tm){
   if(!tm||!tm.mats||!r.matr)return null;
-  const on=m=>m===tm.mats.main||m===tm.mats.kerb;
+  const on=m=>tm.mats.track.has(m);
   return Uint8Array.from(r.matr,(m,i)=>{const f=r.matf[i];return !on(m)&&!on(f)&&(m!==0||f!==0)?1:0});
 }
 function drawMap(){

@@ -1,3 +1,4 @@
+using GpbStats.Core.Gpbstats;
 using GpbStats.Core.Telemetry;
 
 namespace GpbStats.Core.Sessions;
@@ -37,4 +38,7 @@ public sealed class Run
     public required TelemetryTable Telemetry { get; init; }
 
     public required IReadOnlyList<Lap> Laps { get; init; }
+
+    /// <summary>The game's track centre line recorded with the event; empty if none.</summary>
+    public IReadOnlyList<TrackSegment> Segments { get; init; } = [];
 }

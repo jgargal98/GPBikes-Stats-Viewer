@@ -66,14 +66,44 @@ public sealed class TelemetryEndpointsTests : IDisposable
         var (header, arrays) = Decode(response.Body);
         var expected = _store.Load(Monza)!.Resampled(BestMonzaLap)!;
         Assert.Equal(expected.Points, header.GetProperty("points").GetInt32());
-        Assert.Equal(expected.Channels.Count + 1, arrays.Count);
+        // Time, every channel and where the lap was off track
+        Assert.Equal(expected.Channels.Count + 2, arrays.Count);
+        Assert.Equal("off", header.GetProperty("channels").EnumerateArray().Last().GetString());
         Assert.Equal((float)expected.Time[1000], arrays[0][1000]);
         var speed = header.GetProperty("channels").EnumerateArray().Select(c => c.GetString()).ToList().IndexOf("speed") + 1;
         Assert.Equal((float)expected.Channels["speed"][1000], arrays[speed][1000]);
     }
 
+    [Fact]
+    public void The_games_valid_best_counts_while_a_lap_that_ran_wide_does_not()
+    {
+        using var json = Get("/telemetry/laps?track=" + Uri.EscapeDataString(Monza));
+        var laps = json.RootElement.GetProperty("sessions").EnumerateArray()
+            .SelectMany(s => s.GetProperty("runs").EnumerateArray())
+            .SelectMany(r => r.GetProperty("laps").EnumerateArray())
+            .ToDictionary(l => l.GetProperty("id").GetString()!, l => l.GetProperty("counts").GetBoolean());
+
+        Assert.True(laps[BestMonzaLap]);
+        Assert.False(laps["2026-12-02_18-07-42.jsonl#r1#2"]);
+    }
+
+    [Fact]
+    public void The_map_has_the_games_centre_line_sectors_and_speed_trap()
+    {
+        using var json = Get("/telemetry/map?track=" + Uri.EscapeDataString(Monza));
+        var map = json.RootElement;
+
+        Assert.Equal("game", map.GetProperty("centreSource").GetString());
+        Assert.True(map.GetProperty("surfaceData").GetBoolean());
+        Assert.Equal(map.GetProperty("centreX").GetArrayLength(), _store.Load(Monza)!.Resampled(BestMonzaLap)!.Points);
+        Assert.InRange(map.GetProperty("halfWidth").GetDouble(), 4, 10);
+        Assert.InRange(map.GetProperty("speedTrap").GetDouble(), 4500, 4600);
+        Assert.Equal(5, map.GetProperty("sectorBoundaries").GetArrayLength());
+    }
+
     [Theory]
     [InlineData("/telemetry/laps?track=Nowhere")]
+    [InlineData("/telemetry/map?track=Nowhere")]
     [InlineData("/telemetry/lap?track=Monza%201.7&id=nope")]
     [InlineData("/telemetry/lap?id=nope")]
     public void Unknown_tracks_and_laps_are_not_found(string path) =>

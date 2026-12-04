@@ -70,8 +70,18 @@ public sealed record EcuDto(string? Map, int Tc, int Eb, int Aw);
 /// <param name="Counts">Valid, not cut short and every sector timed: it can set a best.</param>
 /// <param name="SectorTimes">Seconds; null for a sector that could not be timed.</param>
 /// <param name="EcuStart">ECU settings when the lap started and when it ended; null if not recorded.</param>
+/// <param name="SpeedTrap">The game's speed trap reading, km/h; null if none.</param>
 public sealed record TelemetryLapDto(string Id, int Number, double Time, bool Invalid, bool Crashed, bool CutShort, bool Counts,
-    IReadOnlyList<double?> SectorTimes, EcuDto? EcuStart, EcuDto? EcuEnd);
+    IReadOnlyList<double?> SectorTimes, EcuDto? EcuStart, EcuDto? EcuEnd, double? SpeedTrap);
+
+/// <summary>What the track map draws besides the laps.</summary>
+/// <param name="CentreX">Centre line, one point every <paramref name="Step"/> metres from the finish line.</param>
+/// <param name="CentreSource">"game" (the game's layout) or "laps" (average of the fastest clean laps).</param>
+/// <param name="HalfWidth">Estimated half width of the track, metres.</param>
+/// <param name="SurfaceData">Whether the laps say which surface each wheel is on, so off track is known.</param>
+/// <param name="SpeedTrap">Where the speed trap is, metres; null if unknown.</param>
+public sealed record TrackMapDto(string Venue, double Step, IReadOnlyList<double> CentreX, IReadOnlyList<double> CentreY,
+    string CentreSource, double HalfWidth, bool SurfaceData, IReadOnlyList<double> SectorBoundaries, double? SpeedTrap);
 
 /// <summary>One exit from the pits.</summary>
 public sealed record TelemetryRunDto(int Number, string? Start, ConditionsDto Conditions, IReadOnlyList<TelemetryLapDto> Laps);
@@ -98,6 +108,7 @@ public sealed record LapHeaderDto(string Id, int Points, double Step, double Tra
 [JsonSerializable(typeof(CategoryChoiceDto))]
 [JsonSerializable(typeof(AppearanceDto))]
 [JsonSerializable(typeof(List<TelemetryTrackDto>))]
+[JsonSerializable(typeof(TrackMapDto))]
 [JsonSerializable(typeof(TrackLapsDto))]
 [JsonSerializable(typeof(LapHeaderDto))]
 public sealed partial class ApiJson : JsonSerializerContext;

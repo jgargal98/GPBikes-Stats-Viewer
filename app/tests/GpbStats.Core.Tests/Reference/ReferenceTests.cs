@@ -74,6 +74,27 @@ public sealed class ReferenceTests(ReferenceData data)
     }
 
     [Fact]
+    public void Sectors_that_cannot_set_a_best_match()
+    {
+        foreach (var e in data.Expected("venues.json").EnumerateArray())
+        {
+            var track = Track.Of(e.GetProperty("venue").GetString()!, data.Runs);
+            var laps = track.Runs.SelectMany(r => r.Laps.Select(l => (r, l, LapResampler.Resample(r, l, track.Length)))).ToList();
+            var model = TrackModel.Build(laps);
+
+            foreach (var lapJson in e.GetProperty("laps").EnumerateArray())
+            {
+                var (run, lap, resampled) = laps.Single(l => l.l.Id == lapJson.GetProperty("id").GetString());
+                var bad = TrackModel.BadSectors(lap, model?.OffTrack(resampled), track.SectorBoundaries);
+                Assert.True(
+                    lapJson.GetProperty("badSectors").EnumerateArray().Select(b => b.GetBoolean()).SequenceEqual(bad),
+                    $"{lap.Id}: {string.Join(',', bad)} off {model?.OffMetres(resampled)} m");
+                Assert.Equal(lapJson.GetProperty("counts").GetBoolean(), !bad.Any(b => b));
+            }
+        }
+    }
+
+    [Fact]
     public void Resampled_laps_match()
     {
         foreach (var e in data.Expected("resampled.json.gz").EnumerateArray())

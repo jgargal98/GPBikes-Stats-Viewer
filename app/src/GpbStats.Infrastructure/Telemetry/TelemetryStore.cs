@@ -7,7 +7,10 @@ using GpbStats.Infrastructure.Sessions;
 
 namespace GpbStats.Infrastructure.Telemetry;
 
-/// <summary>Everything recorded on one track: its runs, laps resampled on its length, and the track.</summary>
+/// <summary>
+/// Everything recorded on one track: its runs, laps resampled on its length, the track and
+/// its model.
+/// </summary>
 public sealed class TrackTelemetry
 {
     private readonly Dictionary<string, (RunLap Lap, ResampledLap Resampled)> _laps;
@@ -17,6 +20,7 @@ public sealed class TrackTelemetry
         Track = track;
         Laps = laps;
         _laps = laps.ToDictionary(l => l.Lap.Id, l => (l, LapResampler.Resample(l.Run, l.Lap, track.Length)));
+        Model = TrackModel.Build(_laps.Values.Select(l => (l.Lap.Run, l.Lap.Lap, l.Resampled)));
     }
 
     public Track Track { get; }
@@ -24,7 +28,17 @@ public sealed class TrackTelemetry
     /// <summary>Every timed lap, in the order of their runs.</summary>
     public IReadOnlyList<RunLap> Laps { get; }
 
+    /// <summary>Centre line, width and surfaces; null if the track has no clean lap.</summary>
+    public TrackModel? Model { get; }
+
     public ResampledLap? Resampled(string lapId) => _laps.TryGetValue(lapId, out var l) ? l.Resampled : null;
+
+    /// <summary>Sectors of a lap that cannot set a best: cut, or off track (see <see cref="TrackModel"/>).</summary>
+    public bool[] BadSectors(RunLap lap)
+    {
+        var resampled = _laps[lap.Lap.Id].Resampled;
+        return TrackModel.BadSectors(lap.Lap, Model?.OffTrack(resampled), Track.SectorBoundaries);
+    }
 }
 
 /// <summary>

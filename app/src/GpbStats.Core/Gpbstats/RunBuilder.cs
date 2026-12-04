@@ -38,6 +38,7 @@ internal static class RunBuilder
                 start.AirTemperature, start.TrackTemperature, start.Setup),
             SampleRate = (int)JsMath.Round((recorded.Length - 1) / Math.Max(1e-6, recorded[^1] - recorded[0])),
             Telemetry = telemetry,
+            Segments = log.Segments,
             Laps = laps,
         };
     }

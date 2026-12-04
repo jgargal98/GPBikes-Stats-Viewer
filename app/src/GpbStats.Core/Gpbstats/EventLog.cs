@@ -32,6 +32,12 @@ public sealed record CrashReported(int Run, double T, double D);
 /// <summary>Engine map and rider aids, at the start of a run and on every change.</summary>
 public sealed record EcuSettings(int Run, double T, double D, string? Map, int Tc, int Eb, int Aw);
 
+/// <summary>A piece of the game's track centre line: a straight (type 0) or an arc.</summary>
+/// <param name="Radius">Signed; the game documents negative as a left turn.</param>
+/// <param name="Angle">Heading at the start, degrees, the game's "0 = north".</param>
+/// <param name="X">Start position, metres.</param>
+public sealed record TrackSegment(int Type, double Length, double Radius, double Angle, double X, double Y);
+
 /// <summary>A rider on the entry list.</summary>
 public sealed record EntryListed(int RaceNum, string? Name);
 
@@ -51,6 +57,9 @@ public sealed class EventLog
     public IReadOnlyList<EcuSettings> Ecu { get; private init; } = [];
     public IReadOnlyList<EntryListed> Entries { get; private init; } = [];
 
+    /// <summary>The game's track centre line, or empty if the log has none.</summary>
+    public IReadOnlyList<TrackSegment> Segments { get; private init; } = [];
+
     public static EventLog Parse(string text)
     {
         EventHeader? header = null;
@@ -60,6 +69,7 @@ public sealed class EventLog
         List<CrashReported> crashes = [];
         List<EcuSettings> ecu = [];
         List<EntryListed> entries = [];
+        List<TrackSegment>? segments = null;
 
         foreach (var line in text.Split('\n'))
         {
@@ -95,6 +105,9 @@ public sealed class EventLog
                     ecu.Add(new EcuSettings(e.Int("run"), e.Time(), e.Number("d"), e.String("map"),
                         e.Int("tc"), e.Int("eb"), e.Int("aw")));
                     break;
+                case "track":
+                    segments ??= e.Segments();
+                    break;
                 case "entry":
                     entries.Add(new EntryListed(e.Int("raceNum"), e.String("name")));
                     break;
@@ -110,6 +123,7 @@ public sealed class EventLog
             Crashes = crashes,
             Ecu = ecu,
             Entries = entries,
+            Segments = segments ?? [],
         };
     }
 
@@ -154,5 +168,27 @@ public sealed class EventLog
         public int? OptionalInt(string name) => (int?)OptionalNumber(name);
 
         public double Time() => GameClock.ToRealTime(Number("t"));
+
+        // Each segment is [type, length, radius, angle, x, y, z]; malformed ones are skipped
+        public List<TrackSegment> Segments()
+        {
+            List<TrackSegment> segments = [];
+            if (!json.TryGetProperty("segments", out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                return segments;
+            }
+
+            foreach (var s in list.EnumerateArray())
+            {
+                if (s.ValueKind == JsonValueKind.Array && s.GetArrayLength() >= 6 &&
+                    s.EnumerateArray().Take(6).All(v => v.ValueKind == JsonValueKind.Number))
+                {
+                    segments.Add(new TrackSegment((int)s[0].GetDouble(), s[1].GetDouble(), s[2].GetDouble(),
+                        s[3].GetDouble(), s[4].GetDouble(), s[5].GetDouble()));
+                }
+            }
+
+            return segments;
+        }
     }
 }

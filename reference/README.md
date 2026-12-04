@@ -47,10 +47,9 @@ compares a fresh export with the committed files and fails when they differ: a c
 ## Who checks what
 
 - `app/tests/GpbStats.Core.Tests` (CI workflow `app`) checks `records.json`, `sessions.json`,
-  the length, sector boundaries and sector times in `venues.json`, and `resampled.json.gz`.
-- The sectors that cannot set a best, whether a lap counts, and `ideals.json` depend on the
-  track model and the off-track rules; they are checked when those are ported (phases 5
-  and 6 of docs/rewrite.md).
+  `venues.json` (length, sector boundaries, sector times, the sectors that cannot set a
+  best and whether a lap counts) and `resampled.json.gz`.
+- `ideals.json` is checked when the ideal laps are ported (phase 6 of docs/rewrite.md).
 
 ## Comparing
 
@@ -62,10 +61,14 @@ sector) are `null`.
 
 The reference records what the web does today, including what may be wrong. These are
 checked when the code that produces them is ported, and the expected files are updated
-only from a fixed `index.html`:
+only from a fixed `index.html`.
 
-- **Off track depends on the other sessions loaded.** The surfaces that count as track
-  are the two most common ones over all the laps of the track. With every Monza session
-  loaded, both wheels on surface 7 counted as off track and no Monza lap could set a best,
-  not even the game's valid 1:47.609; with the 19:48 session alone, every lap counted. Surface
-  7 may be a second kind of kerb.
+### Fixed
+
+- **Off track depended on the other sessions loaded.** The surfaces that counted as track
+  were the two most common ones, so with every Monza session loaded both wheels on surface
+  7, a second kind of kerb at the track's edge, counted as off track and no Monza lap could
+  set a best, not even the game's valid 1:47.609. Now any other surface ridden at least
+  0.25% of the time and no more than 0.5 m further from the centre line than the main kerbs
+  counts as kerb too (Monza's 7, Motegi's 9); grass and painted run-off (4, 5, 6) lie
+  further out or are ridden only now and then.
