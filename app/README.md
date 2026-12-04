@@ -43,5 +43,6 @@ Without them, sessions are read from the plugin's default folder,
 `Documents\PiBoSo\GP Bikes\gpbstats`, and records from the most recently written
 `records.ini` under `Documents\PiBoSo\GP Bikes\profiles`.
 
-What the rider sets in the interface, such as a bike's category, is kept in
+What the rider sets in the interface, such as a bike's category or the theme and text
+size, is kept in
 `%LOCALAPPDATA%\GpbStats\choices.json`.

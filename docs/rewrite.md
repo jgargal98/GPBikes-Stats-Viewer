@@ -47,6 +47,9 @@ works.
    serves the interface and the API under `/api` on one origin (ADR 0009).*
 3. **Track tab.** Records. *Done: the Track and Compare bikes tabs, with bike categories
    set by hand kept in `choices.json`.*
+   Then the appearance: light, dark or Windows' theme and four text sizes, kept in
+   `choices.json`; colours come in light/dark pairs and sizes in rem, so later views get
+   both for free. *Done.*
 4. **Telemetry base.** Track and lap pickers, speed and delta, the chart tabs, cursor,
    zoom, ghost laps. The lap pickers show each run's conditions and setup, and laps can
    be filtered by setup. Only the setup's file name is recorded, so a setup changed and

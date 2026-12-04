@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 namespace GpbStats.Infrastructure.Choices;
@@ -10,9 +11,22 @@ public sealed class UserChoicesOptions
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GpbStats", "choices.json");
 }
 
+/// <summary>How the interface looks.</summary>
+/// <param name="Theme">"system" (follow Windows), "light" or "dark".</param>
+/// <param name="TextSize">"small", "normal", "large" or "x-large".</param>
+public sealed record Appearance(string Theme, string TextSize)
+{
+    public static readonly IReadOnlyList<string> Themes = ["system", "light", "dark"];
+    public static readonly IReadOnlyList<string> TextSizes = ["small", "normal", "large", "x-large"];
+    public static readonly Appearance Default = new("system", "normal");
+
+    [JsonIgnore]
+    public bool IsValid => Themes.Contains(Theme) && TextSizes.Contains(TextSize);
+}
+
 /// <summary>
-/// What the rider chose in the interface and the app remembers: for now, bike categories
-/// set by hand. Kept as JSON next to the app's settings, written on every change.
+/// What the rider chose in the interface and the app remembers: bike categories set by
+/// hand and the appearance. Kept as JSON next to the app's settings, written on every change.
 /// </summary>
 public sealed class UserChoices
 {
@@ -39,20 +53,47 @@ public sealed class UserChoices
         }
     }
 
+    /// <summary>The appearance chosen, or the default if none was (or it is no longer valid).</summary>
+    public Appearance Appearance
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _stored.Appearance is { IsValid: true } a ? a : Appearance.Default;
+            }
+        }
+    }
+
     /// <summary>Sets a bike's category, or with null goes back to the one from its name.</summary>
-    public void SetCategory(string bike, string? category)
+    public void SetCategory(string bike, string? category) => Change(s =>
+    {
+        if (category is null)
+        {
+            s.Categories.Remove(bike);
+        }
+        else
+        {
+            s.Categories[bike] = category;
+        }
+    });
+
+    /// <exception cref="ArgumentException">A theme or text size that does not exist.</exception>
+    public void SetAppearance(Appearance appearance)
+    {
+        if (!appearance.IsValid)
+        {
+            throw new ArgumentException($"Unknown theme or text size: {appearance}", nameof(appearance));
+        }
+
+        Change(s => s.Appearance = appearance);
+    }
+
+    private void Change(Action<Stored> change)
     {
         lock (_lock)
         {
-            if (category is null)
-            {
-                _stored.Categories.Remove(bike);
-            }
-            else
-            {
-                _stored.Categories[bike] = category;
-            }
-
+            change(_stored);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(_path)!);
             File.WriteAllText(_path, JsonSerializer.Serialize(_stored, Json));
         }
@@ -74,5 +115,7 @@ public sealed class UserChoices
     private sealed class Stored
     {
         public Dictionary<string, string> Categories { get; set; } = [];
+
+        public Appearance? Appearance { get; set; }
     }
 }

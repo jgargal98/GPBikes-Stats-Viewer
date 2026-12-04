@@ -40,6 +40,7 @@ public partial class App : Application
         services.AddSingleton<UserChoices>();
         services.AddSingleton<IEndpoints, SessionsEndpoints>();
         services.AddSingleton<IEndpoints, RecordsEndpoints>();
+        services.AddSingleton<IEndpoints, AppearanceEndpoints>();
         services.AddSingleton<ApiRouter>();
         services.AddSingleton<WebAssets>();
         services.AddSingleton<WebHost>();

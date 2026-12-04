@@ -13,7 +13,7 @@ public sealed class ApiTypesTests
     private static readonly Type[] Contract =
     [
         typeof(SessionDto), typeof(BikeDto), typeof(RecordsDto), typeof(RankedBestDto), typeof(TrackRecordsDto),
-        typeof(DuelTrackDto), typeof(DuelDto), typeof(CategoryChoiceDto),
+        typeof(DuelTrackDto), typeof(DuelDto), typeof(CategoryChoiceDto), typeof(AppearanceDto),
     ];
 
     [Fact]

@@ -52,6 +52,9 @@ public sealed record DuelDto(string A, string B, IReadOnlyList<DuelTrackDto> Tra
 /// <summary>Body of PUT /categories/{bike}: a category, or null for the one from the bike's name.</summary>
 public sealed record CategoryChoiceDto(string? Category);
 
+/// <summary>How the interface looks: theme "system", "light" or "dark"; text size "small" to "x-large".</summary>
+public sealed record AppearanceDto(string Theme, string TextSize);
+
 /// <summary>JSON for the API: camelCase, generated at build time.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(List<SessionDto>))]
@@ -59,4 +62,5 @@ public sealed record CategoryChoiceDto(string? Category);
 [JsonSerializable(typeof(TrackRecordsDto))]
 [JsonSerializable(typeof(DuelDto))]
 [JsonSerializable(typeof(CategoryChoiceDto))]
+[JsonSerializable(typeof(AppearanceDto))]
 public sealed partial class ApiJson : JsonSerializerContext;
