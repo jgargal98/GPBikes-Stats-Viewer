@@ -12,17 +12,20 @@ telemetry plugin's CSVs are not read ([ADR 0008](adr/0008-ignore-brake-lever-col
 
 ## Architecture
 
-- **Core** (`app/GpbStats.Core`): the domain and pure calculations (game clock, laps,
+- **Core** (`app/src/GpbStats.Core`): the domain and pure calculations (game clock, laps,
   sectors, ideal laps, corners). No disk, WPF or WebView2: data in, results out.
-- **Infrastructure** (`app/GpbStats.Infrastructure`): reading files, the cache, watching
+- **Infrastructure** (`app/src/GpbStats.Infrastructure`): reading files, the cache, watching
   the sessions folder, settings. Implements interfaces defined in Core.
-- **Desktop** (`app/GpbStats.Desktop`): the window and the internal API. Endpoints only
-  take the request, call Core and return the result.
+- **Api** (`app/src/GpbStats.Api`): the internal API, separate from the window so it is
+  tested anywhere. Endpoints only take the request, call the layers below and return the
+  result.
+- **Desktop** (`app/src/GpbStats.Desktop`): the window, which serves the embedded interface
+  and hands API requests to the Api project.
 - **Web** (`web/`): Angular with standalone components and signals, by feature
   (`records`, `telemetry/charts`, `telemetry/map`, `telemetry/tables`), plus `core` (API
   client, state) and `shared` (reusable components).
 
-Dependencies point inwards (Desktop → Infrastructure → Core) and are wired with .NET
+Dependencies point inwards (Desktop → Api → Infrastructure → Core) and are wired with .NET
 dependency injection; settings are typed with the Options pattern.
 
 ## Phases
@@ -40,7 +43,8 @@ works.
    the header. *Done: `app/src/GpbStats.Core`.*
 2. **App shell.** Window with WebView2, internal API, folder watching; a minimal Angular
    page listing sessions that updates when a new one is recorded. Sessions can be
-   deleted from the list (both files together, to the Recycle Bin, after a confirmation).
+   deleted from the list (both files together, to the Recycle Bin, after a confirmation). *Done: the window
+   serves the interface and the API under `/api` on one origin (ADR 0009).*
 3. **Track tab.** Records.
 4. **Telemetry base.** Track and lap pickers, speed and delta, the chart tabs, cursor,
    zoom, ghost laps. The lap pickers show each run's conditions and setup, and laps can
