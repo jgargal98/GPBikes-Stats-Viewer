@@ -1,0 +1,51 @@
+@if (error(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+}
+
+@if (loaded() && sessions().length === 0) {
+  <p class="muted">
+    No sessions yet. Ride with the gpbstats plugin installed and they will appear here.
+  </p>
+} @else if (sessions().length > 0) {
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Track</th>
+        <th>Bike</th>
+        <th class="n">Runs</th>
+        <th class="n">Laps</th>
+        <th class="n">Best</th>
+        <th class="n">Crashes</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (session of sessions(); track session.eventName) {
+        <tr [class.unsupported]="!session.supported">
+          <td>{{ dateTime(session.start) }}</td>
+          <td class="name">{{ session.track }}</td>
+          <td class="name">{{ session.bike }}</td>
+          <td class="n">{{ session.runs }}</td>
+          <td class="n">{{ session.timedLaps }}</td>
+          <td class="n">{{ lapTime(session.bestLap) }}</td>
+          <td class="n">{{ session.crashes }}</td>
+          <td class="actions">
+            @if (!session.supported) {
+              <span class="muted" title="The app reads sessions from gpbstats 1.0 and 1.1"
+                >Not readable ({{ session.plugin ?? 'unknown plugin' }})</span
+              >
+            }
+            @if (confirming() === session.eventName) {
+              <span class="confirm">Send both files to the Recycle Bin?</span>
+              <button type="button" class="danger" (click)="confirmDelete(session)">Delete</button>
+              <button type="button" (click)="cancelDelete()">Cancel</button>
+            } @else {
+              <button type="button" (click)="askDelete(session)">Delete</button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}
