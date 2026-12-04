@@ -1,0 +1,185 @@
+@let tracks = state.tracks.value();
+@if (tracks && tracks.length === 0) {
+  <p class="empty">
+    No telemetry yet. The gpbstats plugin records each run on track to the sessions folder.
+  </p>
+} @else if (tracks) {
+  <div class="controls">
+    <label>
+      Track
+      <select (change)="state.pickTrack(selected($event))">
+        @for (t of tracks; track t.venue) {
+          <option [value]="t.venue" [selected]="t.venue === state.track()">
+            {{ t.venue }} ({{ t.laps }} laps)
+          </option>
+        }
+      </select>
+    </label>
+    <label>
+      Setup
+      <select (change)="pickSetup(selected($event))">
+        <option value="" [selected]="state.setup() === null">All setups</option>
+        @for (s of state.setups(); track s) {
+          <option [value]="s" [selected]="s === state.setup()">{{ s }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Also show
+      <select (change)="pickGhosts(selected($event))">
+        <option value="none" [selected]="state.ghostMode() === 'none'">Nothing</option>
+        <option value="best" [selected]="state.ghostMode() === 'best'">Best 5 laps</option>
+        <option value="session" [selected]="state.ghostMode() === 'session'">
+          Rest of A's session
+        </option>
+      </select>
+    </label>
+  </div>
+  <p class="note">
+    Only the setup's file name is recorded: a setup changed and saved under the same name looks the
+    same here.
+  </p>
+
+  <div class="pair">
+    <div class="field lap-a">
+      <span>Lap A</span>
+      <app-lap-picker
+        label="Lap A"
+        [sessions]="sessions()"
+        [value]="state.a()?.lap?.id"
+        (picked)="state.pickA($event)"
+      />
+    </div>
+    <div class="field lap-b">
+      <span>Lap B</span>
+      <app-lap-picker
+        label="Lap B"
+        [sessions]="sessions()"
+        [value]="state.b()?.lap?.id"
+        [allowNone]="true"
+        (picked)="state.pickB($event)"
+      />
+    </div>
+  </div>
+
+  @if (stats().length > 0) {
+    <h2 class="find">
+      @for (r of stats(); track r.colour; let first = $first) {
+        @if (!first) {
+          –
+        }
+        <span [class]="r.colour">{{ lapName(r.entry) }}</span>
+      }
+      @if (gapB() !== null) {
+        <small>B {{ gap(gapB()!) }} s</small>
+      }
+    </h2>
+    <div class="stats">
+      @for (r of stats(); track r.colour) {
+        @if (r.stats; as s) {
+          <div [class]="r.colour">
+            <span
+              >Top speed <b>{{ s.top.toFixed(1) }}</b> km/h</span
+            >
+            <span
+              >Lowest <b>{{ s.lowest.toFixed(1) }}</b> km/h</span
+            >
+            <span
+              >Full throttle <b>{{ s.fullThrottle.toFixed(0) }}</b>%</span
+            >
+          </div>
+        }
+      }
+    </div>
+  }
+
+  @if (x(); as x) {
+    @if (state.zoom(); as z) {
+      <div class="zoom">
+        Showing {{ (z[0] / 1000).toFixed(2) }}–{{ (z[1] / 1000).toFixed(2) }} km
+        <button type="button" (click)="zoomTo(null)">Whole lap</button>
+      </div>
+    } @else {
+      <p class="note">Drag across a chart to zoom in; double-click to see the whole lap.</p>
+    }
+
+    <app-lap-chart
+      [panel]="speedPanel"
+      [x]="x"
+      [lines]="speed()"
+      [zoom]="state.zoom()"
+      (zoomChange)="zoomTo($event)"
+    />
+    @if (delta(); as d) {
+      <app-lap-chart
+        [panel]="deltaPanel"
+        [x]="x"
+        [lines]="d"
+        [zoom]="state.zoom()"
+        (zoomChange)="zoomTo($event)"
+      />
+    }
+    @if (speedDelta(); as d) {
+      <app-lap-chart
+        [panel]="speedDeltaPanel"
+        [x]="x"
+        [lines]="d"
+        [zoom]="state.zoom()"
+        (zoomChange)="zoomTo($event)"
+      />
+    }
+
+    <div class="tabs" role="group" aria-label="Chart group">
+      @for (g of groups(); track g.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="g.id === group()?.id"
+          (click)="state.group.set(g.id)"
+        >
+          {{ g.label }}
+        </button>
+      }
+    </div>
+
+    @if (group()?.ecuSummary) {
+      <table class="ecu">
+        <thead>
+          <tr>
+            <th>Lap</th>
+            <th>ECU settings</th>
+            <th class="n">TC acting</th>
+            <th class="n">Engine brake acting</th>
+            <th class="n">Anti-wheelie acting</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of ecu(); track r.colour) {
+            <tr>
+              <td [class]="r.colour">{{ r.name }}</td>
+              <td>
+                @for (s of r.settings ?? []; track s.name; let last = $last) {
+                  {{ s.name }} <b>{{ s.value }}</b>{{ last ? '' : ' · ' }}
+                } @empty {
+                  settings not recorded
+                }
+              </td>
+              @for (t of r.seconds; track $index) {
+                <td class="n">{{ t === null ? '—' : t.toFixed(1) + ' s' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @for (c of charts(); track c.panel.id) {
+      <app-lap-chart
+        [panel]="c.panel"
+        [x]="x"
+        [lines]="c.lines"
+        [zoom]="state.zoom()"
+        (zoomChange)="zoomTo($event)"
+      />
+    }
+  }
+}

@@ -54,7 +54,7 @@ works.
    zoom, ghost laps. The lap pickers show each run's conditions and setup, and laps can
    be filtered by setup. Only the setup's file name is recorded, so a setup changed and
    saved under the same name looks the same; the interface says so. A speed delta chart
-   (A − B, km/h) sits under the time delta.
+   (A − B, km/h) sits under the time delta. Charts are drawn with uPlot. *Done.*
 5. **Map.** Track model, off-track, sectors, speed trap, enlarged view with zoom and pan.
 6. **Tables.** Corners, sectors with both ideal laps, crashes; exclusions kept in the
    settings file.

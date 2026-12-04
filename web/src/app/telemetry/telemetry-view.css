@@ -1,0 +1,131 @@
+.controls,
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.pair .field {
+  flex: 1 1 320px;
+}
+
+label,
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+select {
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  max-width: 420px;
+}
+
+.lap-a {
+  color: var(--a);
+}
+
+.lap-b {
+  color: var(--b);
+}
+
+.note,
+.empty,
+.zoom {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 8px 0;
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+}
+
+.find {
+  margin: 18px 0 8px;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.find small {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.stats div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.stats b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.a,
+.stats .a b {
+  color: var(--a);
+}
+
+.b,
+.stats .b b {
+  color: var(--b);
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+
+.tabs button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ecu {
+  border-collapse: collapse;
+  margin: 6px 0 4px;
+  font-size: 0.8125rem;
+}
+
+.ecu th,
+.ecu td {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.ecu th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.ecu .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

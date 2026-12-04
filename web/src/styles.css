@@ -16,6 +16,7 @@
   --best: light-dark(#15803d, #22c55e);
   --a: light-dark(#d96c00, #ff8700);
   --b: light-dark(#0f9e85, #00d7b0);
+  --ghost: light-dark(#a8afbb, #5b6270);
 }
 
 :root[data-theme='light'] {

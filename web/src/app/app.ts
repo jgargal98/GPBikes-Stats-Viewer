@@ -4,10 +4,11 @@ import { Navigation, View } from './core/navigation';
 import { DuelView } from './records/duel-view';
 import { TrackView } from './records/track-view';
 import { SessionList } from './sessions/session-list';
+import { TelemetryView } from './telemetry/telemetry-view';
 
 @Component({
   selector: 'app-root',
-  imports: [SessionList, TrackView, DuelView, AppearanceMenu],
+  imports: [SessionList, TelemetryView, TrackView, DuelView, AppearanceMenu],
   template: `
     <header>
       <h1>GPBikes Stats</h1>
@@ -28,6 +29,9 @@ import { SessionList } from './sessions/session-list';
       @switch (navigation.view()) {
         @case ('sessions') {
           <app-session-list />
+        }
+        @case ('telemetry') {
+          <app-telemetry-view />
         }
         @case ('track') {
           <app-track-view />
@@ -77,6 +81,7 @@ export class App {
   protected readonly navigation = inject(Navigation);
   protected readonly tabs: { view: View; label: string }[] = [
     { view: 'sessions', label: 'Sessions' },
+    { view: 'telemetry', label: 'Telemetry' },
     { view: 'track', label: 'Track' },
     { view: 'duel', label: 'Compare bikes' },
   ];

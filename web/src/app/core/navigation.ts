@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-export type View = 'sessions' | 'track' | 'duel';
+export type View = 'sessions' | 'telemetry' | 'track' | 'duel';
 
 /** Which tab is open; views can switch it, e.g. a bike picked on a track opens the comparison. */
 @Injectable({ providedIn: 'root' })
