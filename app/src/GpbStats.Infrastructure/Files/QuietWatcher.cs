@@ -45,6 +45,8 @@ public class QuietWatcher : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    // Each change restarts the wait, so a burst of writes ends in a single notification
-    private void OnChange(object sender, FileSystemEventArgs e) => _quiet.Change(_quietTime, Timeout.InfiniteTimeSpan);
+    /// <summary>Records a change: each one restarts the wait, so a burst ends in a single notification.</summary>
+    internal void Touch() => _quiet.Change(_quietTime, Timeout.InfiniteTimeSpan);
+
+    private void OnChange(object sender, FileSystemEventArgs e) => Touch();
 }

@@ -5,6 +5,7 @@ using GpbStats.Desktop.Web;
 using GpbStats.Infrastructure.Choices;
 using GpbStats.Infrastructure.Records;
 using GpbStats.Infrastructure.Sessions;
+using GpbStats.Infrastructure.Telemetry;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -38,9 +39,11 @@ public partial class App : Application
         services.AddSingleton<RecordsFile>();
         services.AddSingleton<RecordsWatcher>();
         services.AddSingleton<UserChoices>();
+        services.AddSingleton<TelemetryStore>();
         services.AddSingleton<IEndpoints, SessionsEndpoints>();
         services.AddSingleton<IEndpoints, RecordsEndpoints>();
         services.AddSingleton<IEndpoints, AppearanceEndpoints>();
+        services.AddSingleton<IEndpoints, TelemetryEndpoints>();
         services.AddSingleton<ApiRouter>();
         services.AddSingleton<WebAssets>();
         services.AddSingleton<WebHost>();

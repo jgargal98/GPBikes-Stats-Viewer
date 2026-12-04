@@ -14,6 +14,8 @@ public sealed class ApiTypesTests
     [
         typeof(SessionDto), typeof(BikeDto), typeof(RecordsDto), typeof(RankedBestDto), typeof(TrackRecordsDto),
         typeof(DuelTrackDto), typeof(DuelDto), typeof(CategoryChoiceDto), typeof(AppearanceDto),
+        typeof(TelemetryTrackDto), typeof(ConditionsDto), typeof(EcuDto), typeof(TelemetryLapDto), typeof(TelemetryRunDto), typeof(TelemetrySessionDto),
+        typeof(TrackLapsDto), typeof(LapHeaderDto),
     ];
 
     [Fact]
@@ -57,7 +59,8 @@ public sealed class ApiTypesTests
         type = Nullable.GetUnderlyingType(type) ?? type;
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
         {
-            return TypeScriptOf(type.GetGenericArguments()[0]) + "[]";
+            var item = type.GetGenericArguments()[0];
+            return Nullable.GetUnderlyingType(item) is { } inner ? $"({TypeScriptOf(inner)} | null)[]" : TypeScriptOf(item) + "[]";
         }
 
         return Type.GetTypeCode(type) switch

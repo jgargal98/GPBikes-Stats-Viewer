@@ -55,6 +55,40 @@ public sealed record CategoryChoiceDto(string? Category);
 /// <summary>How the interface looks: theme "system", "light" or "dark"; text size "small" to "x-large".</summary>
 public sealed record AppearanceDto(string Theme, string TextSize);
 
+/// <summary>A track with telemetry: timed laps on it and when it was last ridden (local ISO time).</summary>
+public sealed record TelemetryTrackDto(string Venue, int Laps, string? LastRidden);
+
+/// <summary>Conditions of a run. Session: Testing, Waiting, Practice, Qualifying, Warmup, Race or Unknown.</summary>
+/// <param name="Setup">Setup file name, or null for the bike's default setup.</param>
+/// <param name="SetupModified">The setup was changed after loading and not saved.</param>
+public sealed record ConditionsDto(string Session, string Weather, double AirTemperature, double TrackTemperature, string? Setup, bool SetupModified);
+
+/// <summary>Engine map and the levels of traction control, engine brake and anti-wheelie.</summary>
+public sealed record EcuDto(string? Map, int Tc, int Eb, int Aw);
+
+/// <summary>A timed lap.</summary>
+/// <param name="Counts">Valid, not cut short and every sector timed: it can set a best.</param>
+/// <param name="SectorTimes">Seconds; null for a sector that could not be timed.</param>
+/// <param name="EcuStart">ECU settings when the lap started and when it ended; null if not recorded.</param>
+public sealed record TelemetryLapDto(string Id, int Number, double Time, bool Invalid, bool Crashed, bool CutShort, bool Counts,
+    IReadOnlyList<double?> SectorTimes, EcuDto? EcuStart, EcuDto? EcuEnd);
+
+/// <summary>One exit from the pits.</summary>
+public sealed record TelemetryRunDto(int Number, string? Start, ConditionsDto Conditions, IReadOnlyList<TelemetryLapDto> Laps);
+
+/// <summary>An event file, as the rider calls a session.</summary>
+public sealed record TelemetrySessionDto(string EventName, string? Start, string Bike, IReadOnlyList<TelemetryRunDto> Runs);
+
+/// <summary>Every timed lap on a track, by session and run, with the laps to open first.</summary>
+/// <param name="Length">Track length the laps are resampled on, metres.</param>
+/// <param name="Step">Metres between resampled points.</param>
+/// <param name="SectorBoundaries">Fractions of the lap: 0, ..., 1.</param>
+public sealed record TrackLapsDto(string Venue, double Length, double Step, IReadOnlyList<double> SectorBoundaries,
+    IReadOnlyList<TelemetrySessionDto> Sessions, string? DefaultA, string? DefaultB);
+
+/// <summary>Header of a binary lap (LapBinary): its channels, in the order their arrays follow.</summary>
+public sealed record LapHeaderDto(string Id, int Points, double Step, double TrackLength, IReadOnlyList<string> Channels);
+
 /// <summary>JSON for the API: camelCase, generated at build time.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(List<SessionDto>))]
@@ -63,4 +97,7 @@ public sealed record AppearanceDto(string Theme, string TextSize);
 [JsonSerializable(typeof(DuelDto))]
 [JsonSerializable(typeof(CategoryChoiceDto))]
 [JsonSerializable(typeof(AppearanceDto))]
+[JsonSerializable(typeof(List<TelemetryTrackDto>))]
+[JsonSerializable(typeof(TrackLapsDto))]
+[JsonSerializable(typeof(LapHeaderDto))]
 public sealed partial class ApiJson : JsonSerializerContext;

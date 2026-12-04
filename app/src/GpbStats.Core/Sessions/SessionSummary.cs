@@ -29,8 +29,8 @@ public sealed record SessionSummary(
         var header = log.Header;
         return new SessionSummary(
             eventName,
-            header?.Track ?? "?",
-            header?.Bike ?? "?",
+            Names.Plain(header?.Track),
+            Names.Plain(header?.Bike),
             header?.At,
             header?.Plugin,
             header?.Plugin is { } plugin && GpbstatsReader.SupportedPlugins.Contains(plugin),

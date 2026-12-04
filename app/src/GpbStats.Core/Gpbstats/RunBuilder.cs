@@ -30,8 +30,8 @@ internal static class RunBuilder
             Name = name,
             Event = eventName,
             Number = start.Number,
-            Venue = WithoutQuotes(header.Track),
-            Vehicle = WithoutQuotes(header.Bike),
+            Venue = Names.Plain(header.Track),
+            Vehicle = Names.Plain(header.Bike),
             EventStart = header.At ?? start.At,
             RunStart = start.At,
             Conditions = RunConditions.FromCodes(header.EventType, start.Session, start.Conditions,
@@ -158,7 +158,4 @@ internal static class RunBuilder
 
         return low;
     }
-
-    // Names as the built-in plugin's CSV reader left them, so both group together
-    private static string WithoutQuotes(string? name) => (string.IsNullOrEmpty(name) ? "?" : name).Replace("\"", "", StringComparison.Ordinal);
 }

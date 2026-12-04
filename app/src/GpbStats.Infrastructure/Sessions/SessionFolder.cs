@@ -55,12 +55,7 @@ public sealed partial class SessionFolder(IOptions<SessionFolderOptions> options
     public bool Delete(string eventName)
     {
         // Only plain session names: anything else could point outside the folder
-        if (!EventNamePattern().IsMatch(eventName))
-        {
-            throw new ArgumentException($"'{eventName}' is not a session name", nameof(eventName));
-        }
-
-        var log = System.IO.Path.Combine(Path, eventName);
+        var log = FileOf(eventName);
         var telemetry = TelemetryFileOf(log);
         if (!File.Exists(log) && !File.Exists(telemetry))
         {
@@ -75,6 +70,25 @@ public sealed partial class SessionFolder(IOptions<SessionFolderOptions> options
         _cache.TryRemove(log, out _);
         return true;
     }
+
+    /// <summary>The log of an event, which may still be being written.</summary>
+    public string ReadLog(string eventName) => ReadShared(FileOf(eventName));
+
+    /// <summary>The telemetry CSV of an event.</summary>
+    public string ReadTelemetry(string eventName) => ReadShared(TelemetryFileOf(FileOf(eventName)));
+
+    /// <summary>Changes whenever either file of the event is rewritten: size and time of both.</summary>
+    public string Stamp(string eventName)
+    {
+        var log = new FileInfo(FileOf(eventName));
+        var telemetry = new FileInfo(TelemetryFileOf(log.FullName));
+        return $"{log.Length}.{log.LastWriteTimeUtc.Ticks}.{(telemetry.Exists ? telemetry.Length : -1)}.{(telemetry.Exists ? telemetry.LastWriteTimeUtc.Ticks : 0)}";
+    }
+
+    private string FileOf(string eventName) =>
+        EventNamePattern().IsMatch(eventName)
+            ? System.IO.Path.Combine(Path, eventName)
+            : throw new ArgumentException($"'{eventName}' is not a session name", nameof(eventName));
 
     private SessionSummary Summarise(string log)
     {
