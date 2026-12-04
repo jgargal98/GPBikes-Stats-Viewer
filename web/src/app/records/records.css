@@ -1,0 +1,283 @@
+.controls,
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.pair label {
+  flex: 1 1 260px;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+select {
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 10px;
+  max-width: 420px;
+}
+
+.find {
+  margin: 22px 0 14px;
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.find b {
+  color: var(--best);
+  font-weight: 500;
+}
+
+.ladder {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.rung {
+  display: grid;
+  grid-template-columns: minmax(9em, 14em) minmax(0, 1fr) 7em 6em;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.rung:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.cat small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bar {
+  position: relative;
+  height: 10px;
+  border-left: 1px solid var(--line);
+}
+
+.bar i {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  height: 2px;
+  background: var(--text);
+}
+
+.first .bar i {
+  background: var(--best);
+}
+
+.t,
+.g,
+td.n {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.first .t {
+  color: var(--best);
+}
+
+.g {
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 24px 0 10px;
+}
+
+.chips button[aria-pressed='true'] {
+  border-color: var(--b);
+  color: var(--b);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+th.n {
+  text-align: right;
+}
+
+tr.pick td:first-child {
+  box-shadow: inset 2px 0 var(--a);
+}
+
+.actions {
+  white-space: nowrap;
+}
+
+.actions button + button {
+  margin-left: 6px;
+}
+
+.la {
+  color: var(--a);
+}
+
+.lb {
+  color: var(--b);
+}
+
+.score {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
+  margin: 18px 0;
+  border: 1px solid var(--line);
+}
+
+.score div {
+  padding: 12px 14px;
+  border-right: 1px solid var(--line);
+}
+
+.score div:last-child {
+  border-right: 0;
+}
+
+.score b {
+  display: block;
+  font-size: 26px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.score div > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.duel {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.drow {
+  display: grid;
+  grid-template-columns: minmax(8em, 16em) minmax(0, 1fr) 6em;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dtrack small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dbar {
+  position: relative;
+  height: 12px;
+}
+
+.dbar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  bottom: -5px;
+  width: 1px;
+  background: var(--muted);
+}
+
+.dbar i {
+  position: absolute;
+  top: 3px;
+  height: 6px;
+}
+
+.dbar i.a {
+  background: var(--a);
+}
+
+.dbar i.b {
+  background: var(--b);
+}
+
+.muted,
+.note {
+  color: var(--muted);
+}
+
+.note {
+  font-size: 13px;
+}
+
+.empty {
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  padding: 18px;
+}
+
+.categories {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.cats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px 16px;
+  margin-top: 10px;
+}
+
+.cats label {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.cats select {
+  font-size: 14px;
+  max-width: 13em;
+}
+
+.source {
+  margin-top: 20px;
+}

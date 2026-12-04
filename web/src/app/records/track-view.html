@@ -1,0 +1,114 @@
+@let summary = state.summary.value();
+@if (summary && summary.count === 0) {
+  <p class="empty">
+    No records yet. GP Bikes writes your personal bests to records.ini in your profile once you set
+    a timed lap.
+  </p>
+} @else if (summary) {
+  <div class="controls">
+    <label>
+      Track
+      <select [value]="state.track()" (change)="pickTrack(selected($event))">
+        @for (track of summary.tracks; track track) {
+          <option [value]="track" [selected]="track === state.track()">{{ track }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (records(); as r) {
+    @if (r.laps.length > 0) {
+      <h2 class="find">
+        {{ r.track }}: fastest is the <b>{{ r.laps[0].name }}</b>, {{ lapTime(r.laps[0].time) }}
+      </h2>
+
+      <div class="ladder">
+        @for (rung of r.ladder; track rung.bike; let i = $index) {
+          <button type="button" class="rung" [class.first]="i === 0" (click)="compareWith(rung)">
+            <span class="cat"
+              >{{ rung.category }}<small>{{ rung.name }}</small></span
+            >
+            <span class="bar"><i [style.width.%]="bars()[i]"></i></span>
+            <span class="t">{{ lapTime(rung.time) }}</span>
+            <span class="g">{{ i === 0 ? 'best' : gap(rung.time - r.ladder[0].time) }}</span>
+          </button>
+        }
+      </div>
+      <p class="note">Best lap in each category. Click a row to compare that bike.</p>
+
+      <div class="chips" role="group" aria-label="Filter by category">
+        <button
+          type="button"
+          [attr.aria-pressed]="category() === null"
+          (click)="category.set(null)"
+        >
+          All
+        </button>
+        @for (c of categories(); track c) {
+          <button type="button" [attr.aria-pressed]="category() === c" (click)="category.set(c)">
+            {{ c }}
+          </button>
+        }
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Pos.</th>
+            <th>Bike</th>
+            <th>Category</th>
+            <th class="n">Time</th>
+            <th class="n">Gap</th>
+            <th class="n">Date</th>
+            <th>Compare</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.best.bike) {
+            <tr [class.pick]="row.best.bike === state.bikeA() || row.best.bike === state.bikeB()">
+              <td class="n">{{ row.position }}</td>
+              <td>
+                <b>{{ row.best.name }}</b>
+              </td>
+              <td class="muted">{{ row.best.category }}</td>
+              <td class="n">{{ lapTime(row.best.time) }}</td>
+              <td class="n">{{ row.gap === null ? '—' : gap(row.gap) }}</td>
+              <td class="n">{{ day(row.best.setAt) }}</td>
+              <td class="actions">
+                <button type="button" (click)="state.pickA(row.best.bike)">As A</button>
+                <button type="button" (click)="state.pickB(row.best.bike)">As B</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="empty">No laps on this track.</p>
+    }
+  }
+
+  <details class="categories">
+    <summary>Bike categories</summary>
+    <p class="note">
+      Assigned from each bike's name. If one is wrong, change it here; the app remembers it.
+    </p>
+    <div class="cats">
+      @for (bike of summary.bikes; track bike.id) {
+        <label>
+          {{ bike.name }}
+          <select (change)="state.setCategory(bike.id, selected($event))">
+            @for (c of summary.categories; track c) {
+              <option [value]="c" [selected]="c === bike.category">{{ c }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+  </details>
+
+  @if (summary.source) {
+    <p class="note source">
+      {{ summary.count }} bests on {{ summary.tracks.length }} tracks, from {{ summary.source }}
+    </p>
+  }
+}

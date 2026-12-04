@@ -45,7 +45,8 @@ works.
    page listing sessions that updates when a new one is recorded. Sessions can be
    deleted from the list (both files together, to the Recycle Bin, after a confirmation). *Done: the window
    serves the interface and the API under `/api` on one origin (ADR 0009).*
-3. **Track tab.** Records.
+3. **Track tab.** Records. *Done: the Track and Compare bikes tabs, with bike categories
+   set by hand kept in `choices.json`.*
 4. **Telemetry base.** Track and lap pickers, speed and delta, the chart tabs, cursor,
    zoom, ghost laps. The lap pickers show each run's conditions and setup, and laps can
    be filtered by setup. Only the setup's file name is recorded, so a setup changed and

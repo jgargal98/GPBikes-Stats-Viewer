@@ -1,0 +1,84 @@
+@let summary = state.summary.value();
+@if (summary) {
+  <div class="pair">
+    <label>
+      <span class="la">Bike A</span>
+      <select (change)="state.pickA(selected($event))">
+        @for (bike of summary.bikes; track bike.id) {
+          <option [value]="bike.id" [selected]="bike.id === state.bikeA()">{{ bike.name }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span class="lb">Bike B</span>
+      <select (change)="state.pickB(selected($event))">
+        @for (bike of summary.bikes; track bike.id) {
+          <option [value]="bike.id" [selected]="bike.id === state.bikeB()">{{ bike.name }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (state.bikeA() === state.bikeB()) {
+    <h2 class="find">Pick two different bikes</h2>
+  } @else if (duel(); as d) {
+    @if (d.tracks.length === 0) {
+      <h2 class="find">No tracks in common</h2>
+      <p class="empty">
+        You have laps with the {{ nameOf()(d.a) }} on {{ d.tracksA }} track(s) and with the
+        {{ nameOf()(d.b) }} on {{ d.tracksB }}, but none with both. Ride the other bike on one of
+        those tracks.
+      </p>
+    } @else {
+      <h2 class="find">
+        <span [class]="d.averageDifference < 0 ? 'la' : 'lb'">{{
+          nameOf()(d.averageDifference < 0 ? d.a : d.b)
+        }}</span>
+        is faster by {{ Math.abs(d.averageDifference).toFixed(3) }} s per lap on average
+      </h2>
+      <div class="score">
+        <div>
+          <b>{{ d.tracks.length }}</b><span>tracks in common</span>
+        </div>
+        <div>
+          <b
+            ><span class="la">{{ d.winsA }}</span> – <span class="lb">{{ d.winsB }}</span></b
+          ><span>tracks won A – B</span>
+        </div>
+        <div>
+          <b
+            >{{ d.relativeDifference > 0 ? '+' : '−'
+            }}{{ Math.abs(d.relativeDifference * 100).toFixed(1) }}%</b
+          ><span>A's time relative to B</span>
+        </div>
+      </div>
+      <div class="duel">
+        @for (t of d.tracks; track t.track) {
+          @let b = bar(t);
+          <div class="drow">
+            <div class="dtrack">
+              {{ t.track }}
+              <small
+                ><span class="la">{{ lapTime(t.timeA) }}</span> ·
+                <span class="lb">{{ lapTime(t.timeB) }}</span></small
+              >
+            </div>
+            <div class="dbar">
+              <i
+                [style.left.%]="b.left"
+                [style.width.%]="b.width"
+                [class.a]="b.aFaster"
+                [class.b]="!b.aFaster"
+              ></i>
+            </div>
+            <div class="g">{{ gap(t.difference) }}</div>
+          </div>
+        }
+      </div>
+      <p class="note">
+        Bar to the left (orange): A is faster. To the right (teal): B is faster. Only tracks where
+        you have a lap with both bikes.
+      </p>
+    }
+  }
+}
