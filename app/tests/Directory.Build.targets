@@ -1,0 +1,6 @@
+<Project>
+  <!-- Helpers for tests that need a sessions folder; read after the project, which sets UsesSessionFolder -->
+  <ItemGroup Condition="'$(UsesSessionFolder)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)Support/*.cs" LinkBase="Support" />
+  </ItemGroup>
+</Project>
