@@ -3,6 +3,22 @@
 A Windows app (WPF + WebView2) that lists and analyses the sessions recorded by the
 gpbstats plugin. Plan and rules: [docs/rewrite.md](../docs/rewrite.md).
 
+## Install
+
+Download `GpbStats.exe` from the [latest release](https://github.com/jgargal98/GPBikes-Stats-Viewer/releases/latest),
+next to the gpbstats plugin, and run it from any folder. It is a single self-contained file:
+nothing to install, and to update it you replace the file. The window title shows its version.
+
+The executable is not signed, so the first time Windows SmartScreen may warn about an
+unknown publisher: *More info* → *Run anyway*.
+
+## Releasing
+
+Push a tag like `v1.2.0` (or create the release on GitHub with that tag). Two workflows
+build for it and publish to the same release: `plugin` adds `gpbstats.zip`, the DLL and
+the sample settings, and `app` adds `GpbStats.exe` with version 1.2.0. Running either
+workflow by hand with a tag rebuilds its files of that release.
+
 | Project | What it is |
 |---|---|
 | `src/GpbStats.Core` | Domain and calculations: reading sessions and records, laps, sectors, resampling. No disk or UI. |

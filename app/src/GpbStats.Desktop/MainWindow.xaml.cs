@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using GpbStats.Desktop.Web;
 using Microsoft.Web.WebView2.Core;
@@ -14,8 +15,13 @@ public partial class MainWindow : Window
     {
         _host = host;
         InitializeComponent();
+        Title = $"{Title} {Version}";
         Loaded += async (_, _) => await StartAsync();
     }
+
+    /// <summary>The app's version, from the release it was built for ("0.0.0-dev" for local builds).</summary>
+    private static string Version =>
+        typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
     private async Task StartAsync()
     {

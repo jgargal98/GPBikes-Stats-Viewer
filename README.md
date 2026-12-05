@@ -80,3 +80,5 @@ How the comparison works:
 ## Desktop rewrite
 
 The page is being rewritten as a Windows desktop app (WPF, WebView2, Angular). The plan, phases and code rules are in [docs/rewrite.md](docs/rewrite.md); the decisions behind it in [docs/adr](docs/adr/README.md).
+
+To use it, download `GpbStats.exe` from the [latest release](https://github.com/jgargal98/GPBikes-Stats-Viewer/releases/latest) and run it from any folder: it installs nothing and finds the gpbstats sessions and `records.ini` on its own (see [app/README.md](app/README.md)).

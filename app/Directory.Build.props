@@ -10,5 +10,9 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Documentation comments where they add something, not on every member or parameter -->
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- Local builds; the release workflow sets the version of the tag (v1.2.0 -> 1.2.0) -->
+    <Version>0.0.0-dev</Version>
+    <!-- No commit hash after the version, so the window shows it as released -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

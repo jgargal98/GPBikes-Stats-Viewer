@@ -1,23 +1,36 @@
 # Builds and tests the desktop app: the Angular interface (lint, format, tests, build), then
 # the .NET solution (build, tests including the reference tests, format), and publishes the
-# Windows executable as a build artifact.
+# Windows executable as a build artifact. Pushing a tag like v1.2.0 adds GpbStats.exe, with
+# that version, to the GitHub release the plugin workflow publishes for the same tag.
+# Running the workflow by hand with a tag rebuilds the executable of that release.
 name: app
 
 on:
   push:
     branches: [main]
     paths: ["app/**", "web/**", "reference/**", ".github/workflows/app.yml"]
+    tags: ["v*"]
   pull_request:
     paths: ["app/**", "web/**", "reference/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose executable to rebuild, e.g. v1.2.0
+        required: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      # The release to publish, if this run is for one
+      TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG || github.ref }}
 
       - uses: actions/setup-node@v6
         with:
@@ -50,12 +63,27 @@ jobs:
         working-directory: app
         run: dotnet format --verify-no-changes --no-restore
 
-      # The executable needs Windows to run, but builds here
+      # The executable needs Windows to run, but builds here. A release gets its tag's
+      # version (v1.2.0 -> 1.2.0), which the window title and the file properties show.
       - name: Publish
         working-directory: app
-        run: dotnet publish src/GpbStats.Desktop --configuration Release --output ../publish
+        run: |
+          version="${TAG#v}"
+          dotnet publish src/GpbStats.Desktop --configuration Release --output ../publish \
+            ${TAG:+-p:Version=$version}
 
       - uses: actions/upload-artifact@v6
         with:
           name: GpbStats
           path: publish/GpbStats.exe
+
+      # The plugin workflow runs for the same tag: whichever gets there first creates the
+      # release, and the other adds its files to it
+      - name: Add to the release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" publish/GpbStats.exe --clobber 2>/dev/null ||
+            gh release create "$TAG" publish/GpbStats.exe --title "GPBikes Stats $TAG" --generate-notes ||
+            gh release upload "$TAG" publish/GpbStats.exe --clobber

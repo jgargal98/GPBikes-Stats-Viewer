@@ -62,7 +62,7 @@ works.
    settings file. Ideal laps open as lap A or B, and the sector count can be picked where
    the game recorded no splits, as in the web viewer. *Done.*
 7. **Distribution.** A self-contained `.exe` published in GitHub Releases next to the
-   plugin.
+   plugin, with the tag's version. *Done.*
 8. **Retire the web viewer.** Remove `index.html` and `update_records.ps1` once the app
    does everything they do.
 

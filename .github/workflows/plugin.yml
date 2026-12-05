@@ -1,6 +1,7 @@
 # Builds the gpbstats plugin on every change to it. Pushing a tag like v1.2.0 publishes
-# a GitHub release with the DLL, the sample settings and a zip of both; if the release
-# was already created on GitHub, the files are added to it. Running the workflow by hand
+# a GitHub release with the DLL, the sample settings and a zip of both, next to the desktop
+# app the app workflow adds for the same tag; if the release was already created, by
+# GitHub or by that workflow, the files are added to it. Running the workflow by hand
 # with a tag rebuilds the files of that release.
 name: plugin
 
@@ -50,16 +51,15 @@ jobs:
           name: gpbstats
           path: gpbstats.zip
 
-      # Create the release with notes from the commits since the previous one, or, if it
-      # was created on GitHub already, add the files to it, replacing any from an earlier run
+      # Add the files to the release, replacing any from an earlier run, or create it with
+      # notes from the commits since the previous one. The app workflow runs for the same
+      # tag, so if it creates the release in between, the files are added to it.
       - name: Publish the release
         if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           files="gpbstats.zip plugin/build/gpbstats64.dlo config/gpbstats.ini"
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          gh release upload "$TAG" $files --clobber 2>/dev/null ||
+            gh release create "$TAG" $files --title "GPBikes Stats $TAG" --generate-notes ||
             gh release upload "$TAG" $files --clobber
-          else
-            gh release create "$TAG" $files --title "gpbstats $TAG" --generate-notes
-          fi
