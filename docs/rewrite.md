@@ -1,5 +1,7 @@
 # Desktop rewrite
 
+*Complete: every phase below is done and the web viewer was removed in phase 8.*
+
 The web viewer becomes a Windows desktop app: a WPF window with WebView2, the interface
 in Angular and the data work in C#. The gpbstats plugin does not change; the app reads
 the files it writes. Decisions are recorded in [docs/adr](adr/README.md).
@@ -64,7 +66,8 @@ works.
 7. **Distribution.** A self-contained `.exe` published in GitHub Releases next to the
    plugin, with the tag's version. *Done.*
 8. **Retire the web viewer.** Remove `index.html` and `update_records.ps1` once the app
-   does everything they do.
+   does everything they do. *Done*: the app also reads the plugin's `output_folder`, as
+   the launcher did, and the reference results are kept frozen (reference/README.md).
 
 ## Code quality
 

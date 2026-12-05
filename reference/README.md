@@ -1,8 +1,14 @@
 # Reference results
 
-The desktop app that replaces the web viewer has to give the same answers. This folder
-holds real sessions and what the current web viewer (`index.html`) computes from them, so
-the new code is tested against it.
+The desktop app that replaced the web viewer had to give the same answers. This folder
+holds real sessions and what the web viewer (`index.html`) computed from them, so the app
+is tested against it.
+
+The web viewer was removed in phase 8 of the rewrite, so `expected/` is now frozen: it is
+the record of what the app must keep computing. The page and the export that built these
+files (`reference/tools/export_reference.py`) are in the history, last at commit `1146fbb`.
+A deliberate change of results means checking it by hand and updating the affected file,
+saying why in the commit.
 
 ## Contents
 
@@ -33,19 +39,6 @@ the new code is tested against it.
   | `crashes.json` | Every crash: snapshot, peaks, the laps without a crash there and the values that stand out |
   | `resampled.json.gz` | Every lap resampled every 2 m of track: time from the lap start and speed |
 
-- `tools/export_reference.py`: rebuilds `expected/` from `index.html`.
-
-## Rebuilding
-
-```
-pip install playwright
-python reference/tools/export_reference.py
-```
-
-It needs Chrome (or `playwright install chromium`). CI runs it with `--check`, which
-compares a fresh export with the committed files and fails when they differ: a change to
-`index.html` that changes results must come with the new expected files.
-
 ## Who checks what
 
 - `app/tests/GpbStats.Core.Tests` (CI workflow `app`) checks `records.json`, `sessions.json`,
@@ -64,9 +57,9 @@ sector) are `null`.
 
 ## Known questionable results
 
-The reference records what the web does today, including what may be wrong. These are
-checked when the code that produces them is ported, and the expected files are updated
-only from a fixed `index.html`.
+The reference recorded what the web did, including what may have been wrong; those
+results were checked when the code that produces them was ported, and fixed in the web
+first so both agreed.
 
 ### Fixed
 

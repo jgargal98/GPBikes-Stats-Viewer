@@ -40,7 +40,7 @@ public sealed class ReferenceData
 
     private List<Run> ReadRuns()
     {
-        // Newest event first, as update_records.ps1 hands them to the page
+        // Newest event first, as the web viewer listed them
         var logs = Directory.GetFiles(Path.Combine(Root, "fixtures", "gpbstats"), "*.jsonl.gz").OrderDescending(StringComparer.Ordinal);
         List<Run> runs = [];
         foreach (var log in logs)

@@ -1,6 +1,4 @@
-# Generated locally by update_records.ps1
-records_data.js
-telemetry_data.js
+# Plugin build output
 plugin/build/
 
 # .NET build output
