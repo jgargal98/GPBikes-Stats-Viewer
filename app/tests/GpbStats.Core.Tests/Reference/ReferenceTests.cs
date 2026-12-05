@@ -88,7 +88,7 @@ public sealed class ReferenceTests(ReferenceData data)
                 var bad = TrackModel.BadSectors(lap, model?.OffTrack(resampled), track.SectorBoundaries);
                 Assert.True(
                     lapJson.GetProperty("badSectors").EnumerateArray().Select(b => b.GetBoolean()).SequenceEqual(bad),
-                    $"{lap.Id}: {string.Join(',', bad)} off {model?.OffMetres(resampled)} m");
+                    $"{lap.Id}: {string.Join(',', bad)} off {model?.OffTrack(resampled)?.Count(o => o) * LapResampler.Step} m");
                 Assert.Equal(lapJson.GetProperty("counts").GetBoolean(), !bad.Any(b => b));
             }
         }

@@ -19,12 +19,6 @@
           "options": {
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "public"
-              }
-            ],
             "styles": ["node_modules/uplot/dist/uPlot.min.css", "src/styles.css"]
           },
           "configurations": {
