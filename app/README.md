@@ -15,8 +15,8 @@ unknown publisher: *More info* → *Run anyway*.
 ## Releasing
 
 Push a tag like `v1.2.0` (or create the release on GitHub with that tag). Two workflows
-build for it and publish to the same release: `plugin` adds `gpbstats.zip`, the DLL and
-the sample settings, and `app` adds `GpbStats.exe` with version 1.2.0. Running either
+build for it and publish to the same release: `plugin` adds `gpbstats.zip` (the DLL and
+the sample settings), and `app` adds `GpbStats.exe` with version 1.2.0. Running either
 workflow by hand with a tag rebuilds its files of that release.
 
 | Project | What it is |
