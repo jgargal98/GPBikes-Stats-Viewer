@@ -102,9 +102,6 @@ public sealed class TrackModel
         return rear.Select((r, i) => !On(r) && !On(front[i]) && (r != 0 || front[i] != 0)).ToArray();
     }
 
-    /// <summary>Distance the lap spent off track, metres.</summary>
-    public double OffMetres(ResampledLap lap) => (OffTrack(lap)?.Count(o => o) ?? 0) * LapResampler.Step;
-
     /// <summary>
     /// Sectors whose time cannot set a best: part of the track was cut, or both tyres went
     /// off track for more than a few metres.

@@ -14,8 +14,6 @@ public sealed class TelemetryTable
     /// <summary>Number of samples.</summary>
     public int Length { get; }
 
-    public IEnumerable<string> ColumnNames => _columns.Keys;
-
     /// <summary>The samples of a column, which must exist.</summary>
     public double[] this[string column] => _columns[column];
 
