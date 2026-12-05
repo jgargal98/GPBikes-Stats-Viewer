@@ -27,8 +27,9 @@ What it records, per event (track and bike loaded):
 | `keep_sessions` | `0` | Sessions to keep; older ones are deleted when the game starts. `0` keeps all |
 | `output_folder` | empty | Where to write sessions; empty means `Documents\PiBoSo\GP Bikes\gpbstats`. Use a full path whose parent exists |
 
-The viewer's launcher reads `output_folder` from `plugins\gpbstats.ini` when the viewer folder sits
-inside the GP Bikes folder.
+The desktop app reads `output_folder` from `plugins\gpbstats.ini` when it sits in a folder of its
+own inside the GP Bikes folder (for example `GP Bikes\gpbstats-app`); otherwise set the folder
+in the app's `settings.json` (see [app/README.md](../app/README.md)).
 
 ## Output
 

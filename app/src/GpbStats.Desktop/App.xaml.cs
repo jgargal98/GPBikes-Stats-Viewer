@@ -30,7 +30,17 @@ public partial class App : Application
             .Build();
 
         var services = new ServiceCollection();
-        services.Configure<SessionFolderOptions>(configuration.GetSection(SessionFolderOptions.Section));
+        services.Configure<SessionFolderOptions>(o =>
+        {
+            // A folder set in settings.json wins; then the plugin's own output_folder, when the
+            // app sits inside the game folder; then the plugin's default
+            if (PluginSettings.OutputFolder(PluginSettings.GameFolderAround(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))) is { } folder)
+            {
+                o.Path = folder;
+            }
+
+            configuration.GetSection(SessionFolderOptions.Section).Bind(o);
+        });
         services.Configure<RecordsOptions>(configuration.GetSection(RecordsOptions.Section));
         services.Configure<UserChoicesOptions>(o => o.Path = Path.Combine(DataFolder, "choices.json"));
         services.AddSingleton<IRecycleBin, WindowsRecycleBin>();
