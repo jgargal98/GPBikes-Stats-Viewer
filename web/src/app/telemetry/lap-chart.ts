@@ -128,13 +128,16 @@ export class LapChart {
   /** Drawn in order, so the grey laps go first and lap A last, on top. */
   readonly lines = input.required<ChartLine[]>();
   readonly zoom = input<Zoom>(null);
+  /** Changes when the view gives laps A or B another colour, so the chart draws again. */
+  readonly palette = input('');
   readonly zoomChange = output<Zoom>();
   /** Point under the cursor, shared with the other charts and the map; null when it leaves. */
   readonly cursor = input<number | null>(null);
   readonly cursorChange = output<number | null>();
 
   private readonly plotElement = viewChild.required<ElementRef<HTMLElement>>('plot');
-  private readonly colours = inject(ChartColoursService).colours;
+  private readonly colourService = inject(ChartColoursService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private plot: uPlot | null = null;
 
   protected readonly height = computed(() => heights[this.panel().height]);
@@ -152,8 +155,11 @@ export class LapChart {
     // A new chart for new data or colours; only the scale moves when another chart zooms
     afterRenderEffect({
       write: () => {
-        const [panel, x, lines, colours] = [this.panel(), this.x(), this.lines(), this.colours()];
-        untracked(() => this.build(panel, x, lines, colours));
+        const [panel, x, lines] = [this.panel(), this.x(), this.lines()];
+        // Read for the theme and the view's colours; the values come from this element
+        this.colourService.colours();
+        this.palette();
+        untracked(() => this.build(panel, x, lines, this.colourService.resolveIn(this.host)));
       },
     });
     afterRenderEffect({ write: () => this.applyZoom(this.zoom()) });

@@ -32,10 +32,18 @@ export class ChartColoursService {
     });
   }
 
-  private resolve(): ChartColours {
+  /**
+   * The colours as an element sees them: a view can give laps A or B another colour (an
+   * ideal lap is purple) by setting the variables on itself.
+   */
+  resolveIn(element: Element): ChartColours {
+    return this.resolve(element);
+  }
+
+  private resolve(parent: Element = this.document.body): ChartColours {
     const probe = this.document.createElement('span');
     probe.hidden = true;
-    this.document.body.append(probe);
+    parent.append(probe);
     const colour = (variable: string) => {
       probe.style.color = `var(${variable})`;
       return getComputedStyle(probe).color;

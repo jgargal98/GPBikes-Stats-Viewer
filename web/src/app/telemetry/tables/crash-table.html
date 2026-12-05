@@ -1,0 +1,59 @@
+<h2>Crashes</h2>
+<p class="note">
+  Every crash on this track. The game only calls a crash once the bike is already going down, so
+  speed, gear and throttle are taken half a second earlier, and lean, brake, front lock, rear spin
+  and stoppie are the peaks of the 3 seconds before. Amber marks a value clearly beyond your laps
+  without a crash at the same place; hover any value to see theirs. "Show" puts the crash lap as A
+  against your best clean lap and zooms onto it.
+</p>
+@if (sessions().length === 0) {
+  <p class="empty">No crashes on this track</p>
+} @else {
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Lap</th>
+          <th class="n">Km</th>
+          <th>Sector</th>
+          <th class="n">Speed km/h</th>
+          <th class="n">Gear</th>
+          <th class="n">Throttle %</th>
+          <th class="n">Lean °</th>
+          <th class="n">Brake bar</th>
+          <th class="n">Front lock %</th>
+          <th class="n">Rear spin %</th>
+          <th class="n">Stoppie m</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (session of sessions(); track session.label) {
+          <tr class="session">
+            <td colspan="12">{{ session.label }}</td>
+          </tr>
+          @for (run of session.runs; track $index; let first = $first) {
+            @if (!first) {
+              <tr class="pits">
+                <td colspan="12">back to the pits</td>
+              </tr>
+            }
+            @for (row of run; track $index) {
+              <tr [class.is-a]="row.entry.lap.id === a()" [class.is-b]="row.entry.lap.id === b()">
+                <td>L{{ row.entry.lap.number }}</td>
+                <td class="n">{{ (row.crash.at / 1000).toFixed(2) }}</td>
+                <td>S{{ row.crash.sector }}</td>
+                @for (cell of row.cells; track $index) {
+                  <td class="n" [class.warn]="cell.warn" [attr.title]="cell.title">
+                    {{ cell.text }}
+                  </td>
+                }
+                <td><button type="button" class="small" (click)="show(row)">Show</button></td>
+              </tr>
+            }
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+}

@@ -1,10 +1,14 @@
 import { Component, computed, inject } from '@angular/core';
-import { gap, selected } from '../shared/format';
+import { gap, lapTime, selected } from '../shared/format';
 import { ecuSettings } from './ecu';
 import { ChartLine, LapChart } from './lap-chart';
 import { LapData } from './lap-data';
-import { GhostMode, LapEntry, lapName, pickerSessions } from './lap-list';
+import { GhostMode, Pick, isIdeal, lapName, pickId, pickTime, pickerSessions } from './lap-list';
 import { LapPicker } from './lap-picker';
+import { CornerTable } from './tables/corner-table';
+import { CrashTable } from './tables/crash-table';
+import { SectorTable } from './tables/sector-table';
+import { BrakeZone } from './map/lap-marks';
 import { TrackMap } from './map/track-map';
 import {
   EcuBit,
@@ -20,12 +24,17 @@ import {
   speedPanel,
   timeDelta,
 } from './panels';
-import { TelemetryState, Zoom } from './telemetry-state';
+import { TelemetryState, Zoom, sectorCounts } from './telemetry-state';
 
 /** Telemetry of a track: two laps compared along the lap distance, chart by chart. */
 @Component({
   selector: 'app-telemetry-view',
-  imports: [LapChart, LapPicker, TrackMap],
+  imports: [LapChart, LapPicker, TrackMap, SectorTable, CornerTable, CrashTable],
+  host: {
+    // An ideal lap takes purple, as the best times do in the sector table
+    '[style.--a]': "idealA() ? 'var(--ideal)' : null",
+    '[style.--b]': "idealB() ? 'var(--ideal)' : null",
+  },
   templateUrl: './telemetry-view.html',
   styleUrl: './telemetry-view.css',
 })
@@ -33,6 +42,11 @@ export class TelemetryView {
   protected readonly state = inject(TelemetryState);
 
   protected readonly sessions = computed(() => pickerSessions(this.state.offered()));
+  protected readonly idealA = computed(() => !!this.state.a() && isIdeal(this.state.a()!));
+  protected readonly idealB = computed(() => !!this.state.b() && isIdeal(this.state.b()!));
+  /** Changes when laps A or B turn purple, so the charts draw with the new colours. */
+  protected readonly palette = computed(() => `${this.idealA()}|${this.idealB()}`);
+  protected readonly sectorCounts = sectorCounts;
   protected readonly lapA = computed(() => this.state.lapA.value());
   /** Lap B's data, once it matches the lap picked (none when comparing nothing). */
   protected readonly lapB = computed(() => (this.state.b() ? this.state.lapB.value() : undefined));
@@ -107,24 +121,33 @@ export class TelemetryView {
   /** B's lap time minus A's. */
   protected readonly gapB = computed(() => {
     const [a, b] = [this.state.a(), this.state.b()];
-    return a && b ? b.lap.time - a.lap.time : null;
+    return a && b ? pickTime(b) - pickTime(a) : null;
   });
 
   protected readonly stats = computed(() => {
-    const row = (entry: LapEntry | undefined, lap: LapData | undefined, colour: 'a' | 'b') =>
-      entry && lap ? { colour, entry, stats: lapStats(lap) } : null;
+    const row = (pick: Pick | undefined, lap: LapData | undefined, colour: 'a' | 'b') =>
+      pick && lap
+        ? {
+            colour,
+            pick,
+            time: pickTime(pick),
+            speedTrap: isIdeal(pick) ? null : pick.lap.speedTrap,
+            stats: lapStats(lap),
+          }
+        : null;
     return [row(this.state.a(), this.lapA(), 'a'), row(this.state.b(), this.lapB(), 'b')].filter(
       (r) => r !== null,
     );
   });
 
   protected readonly ecu = computed(() => {
-    const row = (entry: LapEntry | undefined, lap: LapData | undefined, colour: 'a' | 'b') =>
-      entry && lap
+    const row = (pick: Pick | undefined, lap: LapData | undefined, colour: 'a' | 'b') =>
+      pick && lap
         ? {
             colour,
-            name: lapName(entry),
-            settings: ecuSettings(entry.lap.ecuStart, entry.lap.ecuEnd),
+            name: lapName(pick),
+            // An ideal lap is stitched from several laps, so it has no settings of its own
+            settings: isIdeal(pick) ? null : ecuSettings(pick.lap.ecuStart, pick.lap.ecuEnd),
             seconds: [EcuBit.tractionControl, EcuBit.engineBrake, EcuBit.antiWheelie].map((bit) =>
               aidSeconds(lap, bit),
             ),
@@ -139,8 +162,13 @@ export class TelemetryView {
   protected readonly speedPanel = speedPanel;
   protected readonly speedDeltaPanel = speedDeltaPanel;
   protected readonly lapName = lapName;
+  protected readonly lapTime = lapTime;
   protected readonly gap = gap;
   protected readonly selected = selected;
+
+  protected idOf(pick: Pick | undefined): string | undefined {
+    return pick ? pickId(pick) : undefined;
+  }
 
   protected pickSetup(value: string): void {
     this.state.pickSetup(value === '' ? null : value);
@@ -152,6 +180,29 @@ export class TelemetryView {
 
   protected zoomTo(zoom: Zoom): void {
     this.state.zoom.set(zoom);
+  }
+
+  /** A sector button zooms onto it; the same button again shows the whole lap. */
+  protected zoomToSector(zoom: Zoom): void {
+    this.state.zoom.set(this.isZoom(zoom) ? null : zoom);
+  }
+
+  /** A braking zone picked on the map: zoom from 120 m before it to 120 m after the throttle opens. */
+  protected showZone(zone: BrakeZone): void {
+    const a = this.lapA();
+    if (!a) {
+      return;
+    }
+    const end = zone.gas >= 0 ? zone.gas * a.step : zone.start * a.step + 150;
+    this.state.zoom.set([
+      Math.max(0, zone.start * a.step - 120),
+      Math.min((a.points - 1) * a.step, end + 120),
+    ]);
+    this.state.cursor.set(zone.start);
+  }
+
+  protected pickSectors(value: string): void {
+    this.state.sectors.set(Number(value));
   }
 
   protected isZoom(zoom: Zoom): boolean {

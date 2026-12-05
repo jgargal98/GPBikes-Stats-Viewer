@@ -34,6 +34,18 @@
         </option>
       </select>
     </label>
+    @if (state.laps.value(); as laps) {
+      @if (!laps.officialSectors) {
+        <label>
+          Sectors
+          <select (change)="pickSectors(selected($event))">
+            @for (n of sectorCounts; track n) {
+              <option [value]="n" [selected]="n === state.sectors()">{{ n }}</option>
+            }
+          </select>
+        </label>
+      }
+    }
   </div>
   <p class="note">
     Only the setup's file name is recorded: a setup changed and saved under the same name looks the
@@ -46,16 +58,27 @@
       <app-lap-picker
         label="Lap A"
         [sessions]="sessions()"
-        [value]="state.a()?.lap?.id"
+        [ideals]="state.ideals()"
+        [value]="idOf(state.a())"
         (picked)="state.pickA($event)"
       />
     </div>
+    <button
+      type="button"
+      class="swap"
+      aria-label="Swap laps A and B"
+      [disabled]="!state.b()"
+      (click)="state.swap()"
+    >
+      Swap
+    </button>
     <div class="field lap-b">
       <span>Lap B</span>
       <app-lap-picker
         label="Lap B"
         [sessions]="sessions()"
-        [value]="state.b()?.lap?.id"
+        [ideals]="state.ideals()"
+        [value]="idOf(state.b())"
         [allowNone]="true"
         (picked)="state.pickB($event)"
       />
@@ -68,7 +91,7 @@
         @if (!first) {
           –
         }
-        <span [class]="r.colour">{{ lapName(r.entry) }}</span>
+        <span [class]="r.colour">{{ lapName(r.pick) }}</span>
       }
       @if (gapB() !== null) {
         <small>B {{ gap(gapB()!) }} s</small>
@@ -79,17 +102,20 @@
         @if (r.stats; as s) {
           <div [class]="r.colour">
             <span
+              >Lap time <b>{{ lapTime(r.time) }}</b></span
+            >
+            <span
               >Top speed <b>{{ s.top.toFixed(1) }}</b> km/h</span
             >
             <span
-              >Lowest <b>{{ s.lowest.toFixed(1) }}</b> km/h</span
+              >Slowest point <b>{{ s.lowest.toFixed(1) }}</b> km/h</span
             >
             <span
               >Full throttle <b>{{ s.fullThrottle.toFixed(0) }}</b>%</span
             >
-            @if (r.entry.lap.speedTrap !== null) {
+            @if (r.speedTrap !== null) {
               <span
-                >Speed trap <b>{{ r.entry.lap.speedTrap.toFixed(1) }}</b> km/h</span
+                >Speed trap <b>{{ r.speedTrap.toFixed(1) }}</b> km/h</span
               >
             }
           </div>
@@ -111,7 +137,11 @@
           </span>
           <span class="sectors" role="group" aria-label="Zoom to a sector">
             @for (s of sectorZooms(); track $index) {
-              <button type="button" [attr.aria-pressed]="isZoom(s.zoom)" (click)="zoomTo(s.zoom)">
+              <button
+                type="button"
+                [attr.aria-pressed]="isZoom(s.zoom)"
+                (click)="zoomToSector(s.zoom)"
+              >
                 {{ s.label }}
               </button>
             }
@@ -125,6 +155,7 @@
           [x]="x"
           [lines]="speed()"
           [zoom]="state.zoom()"
+          [palette]="palette()"
           (zoomChange)="zoomTo($event)"
           [cursor]="state.cursor()"
           (cursorChange)="state.cursor.set($event)"
@@ -135,6 +166,7 @@
             [x]="x"
             [lines]="d"
             [zoom]="state.zoom()"
+            [palette]="palette()"
             (zoomChange)="zoomTo($event)"
             [cursor]="state.cursor()"
             (cursorChange)="state.cursor.set($event)"
@@ -146,6 +178,7 @@
             [x]="x"
             [lines]="d"
             [zoom]="state.zoom()"
+            [palette]="palette()"
             (zoomChange)="zoomTo($event)"
             [cursor]="state.cursor()"
             (cursorChange)="state.cursor.set($event)"
@@ -201,6 +234,7 @@
             [x]="x"
             [lines]="c.lines"
             [zoom]="state.zoom()"
+            [palette]="palette()"
             (zoomChange)="zoomTo($event)"
             [cursor]="state.cursor()"
             (cursorChange)="state.cursor.set($event)"
@@ -214,9 +248,13 @@
           [b]="lapB()"
           [zoom]="state.zoom()"
           [cursor]="state.cursor()"
-          (cursorChange)="state.cursor.set($event)"
+          (zonePicked)="showZone($event)"
         />
       }
     </div>
+
+    <app-corner-table />
+    <app-sector-table />
+    <app-crash-table />
   }
 }

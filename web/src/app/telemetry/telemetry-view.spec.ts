@@ -1,7 +1,14 @@
 import { Component, input, output } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of } from 'rxjs';
-import { TelemetryTrackDto } from '../api/types';
+import {
+  CornerRideDto,
+  CornersDto,
+  CrashDto,
+  CrashValuesDto,
+  TelemetryTrackDto,
+} from '../api/types';
+import { BrakeZone } from './map/lap-marks';
 import { HostEvents, HostMessage } from '../core/host-events';
 import { SelectedTrack } from '../core/selected-track';
 import { ChartLine, LapChart } from './lap-chart';
@@ -21,6 +28,7 @@ class FakeChart {
   readonly lines = input.required<ChartLine[]>();
   readonly zoom = input<Zoom>(null);
   readonly zoomChange = output<Zoom>();
+  readonly palette = input('');
   readonly cursor = input<number | null>(null);
   readonly cursorChange = output<number | null>();
 }
@@ -32,6 +40,7 @@ const lapTimes: Record<string, number> = {
   'r1-1': 107,
   'r1-2': 106,
   'r1-3': 105.5,
+  'ideal|Monza|R1': 104,
 };
 
 class FakeApi {
@@ -71,6 +80,74 @@ class FakeApi {
       ),
     );
   };
+  // One corner over the whole lap, ridden 0.5 s quicker by B
+  corners = (_track: string, a: string, b: string | null) =>
+    of<CornersDto>({
+      corners: [{ min: 1, fast: false, from: 0, to: 2 }],
+      a: [ride(lapTimes[a])],
+      b: b === null ? null : [ride(lapTimes[b])],
+    });
+  crashes = () =>
+    of<CrashDto[]>([
+      {
+        lapId: 'r1-2',
+        lapNumber: 2,
+        eventName: '2026-12-03_12-00-00',
+        run: 1,
+        at: 3,
+        sector: 2,
+        values: crashValues(150),
+        clean: crashValues(140),
+        cleanLaps: 3,
+        flags: {
+          speed: true,
+          gear: false,
+          peakLean: false,
+          peakBrake: false,
+          frontLock: false,
+          rearSpin: false,
+          rearAir: false,
+        },
+      },
+    ]);
+  excluded: [string, boolean][] = [];
+  setExcluded = (lapId: string, excluded: boolean) => {
+    this.excluded.push([lapId, excluded]);
+    return of(undefined);
+  };
+  sectorChoices: [string, number, number, boolean | null][] = [];
+  setSector = (lapId: string, count: number, sector: number, leftOut: boolean | null) => {
+    this.sectorChoices.push([lapId, count, sector, leftOut]);
+    return of(undefined);
+  };
+}
+
+function ride(time: number): CornerRideDto {
+  return {
+    brakeOn: 0,
+    brakeSpeed: 200,
+    peakBrake: 9,
+    rearAir: 0,
+    minSpeed: 90,
+    gear: 2,
+    exitSpeed: 150,
+    time: time / 10,
+    fell: false,
+  };
+}
+
+function crashValues(speed: number): CrashValuesDto {
+  return {
+    speed,
+    gear: 3,
+    throttle: 10,
+    lean: 40,
+    peakLean: 45,
+    peakBrake: 5,
+    frontLock: -5,
+    rearSpin: 2,
+    rearAir: 0,
+  };
 }
 
 /** A line's values rounded past float32 noise. */
@@ -84,7 +161,7 @@ class FakeMap {
   readonly b = input<unknown>();
   readonly zoom = input<Zoom>(null);
   readonly cursor = input<number | null>(null);
-  readonly cursorChange = output<number>();
+  readonly zonePicked = output<BrakeZone>();
 }
 
 describe('TelemetryView', () => {
@@ -171,6 +248,8 @@ describe('TelemetryView', () => {
     expect(options.map((o) => o.textContent?.trim())).toEqual([
       'L1 · 1:47.000',
       'L2 · 1:46.000 · crash',
+      // Ideal laps are offered whatever the setup
+      'R1 · sectors · 1:44.000',
     ]);
     expect(page.querySelector('h2')?.textContent).toContain(
       'R1 · L2 · 1:46.000 – R1 · L1 · 1:47.000',
@@ -212,7 +291,104 @@ describe('TelemetryView', () => {
     const map = fixture.debugElement.query((d) => d.componentInstance instanceof FakeMap)
       .componentInstance as FakeMap;
     expect(map.cursor()).toBe(1);
+
+    // The same sector button again shows the whole lap
+    (s2 as HTMLButtonElement).click();
+    await update();
+    expect(charts()[0].zoom()).toBeNull();
     expect(charts().every((c) => c.cursor() === 1)).toBe(true);
+  });
+
+  it('swaps laps A and B', async () => {
+    const { page, update } = await render();
+
+    (page.querySelector('button.swap') as HTMLButtonElement).click();
+    await update();
+
+    expect(page.querySelector('h2')?.textContent).toContain(
+      'R1 · L3 · 1:45.500 – MGP_M1 · L1 · 1:40.000',
+    );
+  });
+
+  it('opens an ideal lap as lap B, in purple', async () => {
+    const { page, fixture, update } = await render();
+
+    const b = page.querySelectorAll('app-lap-picker select')[1] as HTMLSelectElement;
+    b.value = 'ideal|Monza|R1';
+    b.dispatchEvent(new Event('change'));
+    await update();
+
+    expect(page.querySelector('h2')?.textContent).toContain('R1 ideal · 1:44.000');
+    expect((fixture.nativeElement as HTMLElement).style.getPropertyValue('--b')).toBe(
+      'var(--ideal)',
+    );
+    expect(api.read).toContain('ideal|Monza|R1');
+  });
+
+  it("lists every lap by sector with the best times and each bike's ideal laps", async () => {
+    const { page } = await render();
+
+    const table = [...page.querySelectorAll('app-sector-table tr')].map((r) =>
+      [...r.querySelectorAll('td')].map((c) => c.textContent?.trim()).join(' '),
+    );
+    expect(table).toContain('R1 · 03/12/2026 12:00');
+    expect(table).toContain('back to the pits');
+    // The best lap of any bike is purple, the best sector times too
+    const best = [...page.querySelectorAll('app-sector-table td.pb')].map((c) =>
+      c.textContent?.trim(),
+    );
+    expect(best).toEqual(['50.000', '50.000', '1:40.000']);
+    expect(table.some((r) => r?.startsWith('Ideal lap, sectors R1 52.750 52.750 1:45.500'))).toBe(
+      true,
+    );
+  });
+
+  it('leaves a lap out and flips a sector by hand', async () => {
+    const { page, update } = await render();
+
+    const row = [...page.querySelectorAll('app-sector-table tbody tr')].find((r) =>
+      r.textContent?.includes('L3'),
+    )!;
+    (row.querySelectorAll('td.sector')[1] as HTMLElement).click();
+    [...row.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Exclude')!.click();
+    await update();
+
+    expect(api.sectorChoices).toEqual([['r1-3', 2, 1, true]]);
+    expect(api.excluded).toEqual([['r1-3', true]]);
+  });
+
+  it('shows how A and B ride the corner picked and where A loses most', async () => {
+    const { page, charts, update } = await render();
+
+    expect(page.querySelector('app-corner-table .summary')?.textContent).toContain(
+      'A is quicker than B in every corner.',
+    );
+    expect(page.querySelector('app-corner-table .picker button')?.textContent).toContain('+0.55');
+    (page.querySelector('app-corner-table .picker button') as HTMLButtonElement).click();
+    await update();
+
+    const rows = [...page.querySelectorAll('app-corner-table tbody tr')].map((r) =>
+      r.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows[0]).toContain('A L1');
+    expect(rows[1]).toContain('+0.550');
+    expect(charts()[0].zoom()).toEqual([0, 4]);
+  });
+
+  it('lists crashes, flags what stands out and shows one against the best clean lap', async () => {
+    const { page, charts, update } = await render();
+
+    const cells = [...page.querySelectorAll('app-crash-table tbody td')];
+    const speed = cells.find((c) => c.textContent?.trim() === '150')!;
+    expect(speed.classList).toContain('warn');
+    expect(speed.getAttribute('title')).toBe('Laps without a crash here: 140');
+
+    (page.querySelector('app-crash-table button') as HTMLButtonElement).click();
+    await update();
+    expect(page.querySelector('h2')?.textContent).toContain(
+      'R1 · L2 · 1:46.000 – MGP_M1 · L1 · 1:40.000',
+    );
+    expect(charts()[0].zoom()).toEqual([0, 6]);
   });
 
   it('opens the last ridden track, then the one picked in the Track tab', async () => {

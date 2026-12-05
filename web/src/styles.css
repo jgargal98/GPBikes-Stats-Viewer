@@ -17,6 +17,8 @@
   --a: light-dark(#d96c00, #ff8700);
   --b: light-dark(#0f9e85, #00d7b0);
   --ghost: light-dark(#a8afbb, #5b6270);
+  /* Ideal laps and the best time of any bike */
+  --ideal: light-dark(#7c3aed, #b48cff);
   /* Track map: lap colours level between A and B, and the track band and its edge */
   --even: light-dark(#b8bec7, #4b525c);
   --track-line: light-dark(#c9ced6, #3a414b);

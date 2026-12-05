@@ -1,0 +1,22 @@
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.picker button {
+  font-variant-numeric: tabular-nums;
+}
+
+.picker button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.picker span {
+  margin-left: 4px;
+}
+
+.summary {
+  color: var(--text);
+}

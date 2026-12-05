@@ -14,7 +14,7 @@ import {
 import { TrackMapDto } from '../../api/types';
 import { LapData } from '../lap-data';
 import { Zoom } from '../telemetry-state';
-import { rampGradient } from './lap-marks';
+import { BrakeZone, rampGradient } from './lap-marks';
 import { MapLap, MapMode, MapTransform, fitted, mapScene } from './map-scene';
 
 const modes: { mode: MapMode; label: string }[] = [
@@ -42,8 +42,8 @@ export class TrackMap {
   readonly b = input<LapData>();
   readonly zoom = input<Zoom>(null);
   readonly cursor = input<number | null>(null);
-  /** A braking zone picked in the list: the point where lap A brakes. */
-  readonly cursorChange = output<number>();
+  /** A braking zone of lap A picked in the list. */
+  readonly zonePicked = output<BrakeZone>();
 
   protected readonly modes = modes;
   protected readonly mode = signal<MapMode>('delta');

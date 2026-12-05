@@ -48,7 +48,15 @@ export function lapDto(
     crashed: false,
     cutShort: false,
     counts: true,
-    sectorTimes: [],
+    // Two sectors of half the lap each
+    sectorTimes: [time / 2, time / 2],
+    badSectors: [false, false],
+    autoBadSectors: [false, false],
+    shortSectors: [false, false],
+    sectorChoices: [null, null],
+    excluded: false,
+    offMetres: 0,
+    minCoverage: 1,
     ecuStart: null,
     ecuEnd: null,
     speedTrap: null,
@@ -85,7 +93,8 @@ export const monzaLaps: TrackLapsDto = {
   venue: 'Monza',
   length: 6,
   step: 2,
-  sectorBoundaries: [],
+  sectorBoundaries: [0, 0.5, 1],
+  officialSectors: true,
   sessions: [
     {
       eventName: '2026-12-03_12-00-00',
@@ -102,6 +111,9 @@ export const monzaLaps: TrackLapsDto = {
       bike: 'MGP_M1',
       runs: [runDto(1, null, [lapDto('m1-1', 1, 100), lapDto('m1-2', 2, 101)])],
     },
+  ],
+  idealLaps: [
+    { id: 'ideal|Monza|R1', bike: 'R1', slices: false, time: 104, sectorTimes: [52, 52] },
   ],
   defaultA: 'm1-1',
   defaultB: 'r1-3',

@@ -1,0 +1,40 @@
+td.sector.toggles {
+  cursor: pointer;
+}
+
+td.sector.toggles:hover {
+  background: var(--bg);
+}
+
+/* Cannot set a best: underlined in red; a choice made by hand in grey */
+td.sector.bad {
+  color: var(--muted);
+  text-decoration: underline wavy var(--danger);
+  text-underline-offset: 3px;
+}
+
+td.sector.chosen {
+  text-decoration: underline solid var(--muted);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+td.sector.bad.chosen {
+  text-decoration: underline wavy var(--muted);
+}
+
+tr.excluded td {
+  opacity: 0.5;
+}
+
+tr.excluded td.use {
+  opacity: 1;
+}
+
+tr.ideal td {
+  color: var(--ideal);
+}
+
+td.use button + button {
+  margin-left: 4px;
+}

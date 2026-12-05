@@ -1,0 +1,74 @@
+<h2>Corners</h2>
+<p class="note">
+  Each corner of lap A, found where the speed drops to a minimum (or, in a fast corner taken while
+  accelerating, where the bike leans most), runs from the top speed before it to the top speed after
+  it, so the corners add up to the whole lap. For laps A and B: where the brake comes on and at what
+  speed, the peak pressure, how far the rear wheel was in the air, the slowest point and its gear,
+  the speed 150 m after lap A's slowest point, and the time through the corner. Each corner button
+  shows what B gains (−) or loses (+) on A there; the line above names the corners where A loses
+  most. Picking a corner zooms the charts and map onto it.
+</p>
+@if (summary(); as text) {
+  <p class="note summary">{{ text }}</p>
+}
+@if (buttons().length === 0) {
+  <p class="empty">No corners found on lap A</p>
+} @else {
+  <div class="picker" role="group" aria-label="Corner">
+    @for (button of buttons(); track $index; let k = $index) {
+      <button type="button" [attr.aria-pressed]="k === picked()" (click)="pick(k)">
+        {{ button.label }}
+        @if (button.gap !== null) {
+          <span [class]="button.gap < 0 ? 'b' : 'a'">{{ signed(button.gap) }}</span>
+        }
+      </button>
+    }
+  </div>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Lap</th>
+          <th class="n">Brake point m</th>
+          <th class="n">Entry km/h</th>
+          <th class="n">Peak bar</th>
+          <th class="n">Stoppie m</th>
+          <th class="n">Min km/h</th>
+          <th class="n">Gear</th>
+          <th class="n">Exit km/h</th>
+          <th class="n">Time s</th>
+          <th class="n">Gap</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.side) {
+          <tr [class.is-a]="row.side === 'a'" [class.is-b]="row.side === 'b'">
+            <td>
+              <span [class]="row.side">{{ row.side.toUpperCase() }}</span>
+              {{ row.name }}
+              @if (row.tag) {
+                <span class="tag">{{ row.tag }}</span>
+              }
+              @if (row.ride.fell) {
+                <span class="tag warn" title="The rider fell in this corner">crash</span>
+              }
+            </td>
+            <td class="n">{{ metres(row.ride.brakeOn) }}</td>
+            <td class="n">
+              {{ row.ride.brakeSpeed === null ? '—' : row.ride.brakeSpeed.toFixed(0) }}
+            </td>
+            <td class="n">
+              {{ row.ride.peakBrake === null ? '—' : row.ride.peakBrake.toFixed(1) }}
+            </td>
+            <td class="n">{{ row.ride.rearAir === null ? '—' : row.ride.rearAir.toFixed(0) }}</td>
+            <td class="n">{{ row.ride.minSpeed.toFixed(0) }}</td>
+            <td class="n">{{ row.ride.gear === null ? '—' : row.ride.gear.toFixed(0) }}</td>
+            <td class="n">{{ row.ride.exitSpeed.toFixed(0) }}</td>
+            <td class="n" [class.pb]="row.fastest">{{ row.ride.time.toFixed(3) }}</td>
+            <td class="n">{{ row.gap === null ? '' : '+' + row.gap.toFixed(3) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

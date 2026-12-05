@@ -173,7 +173,7 @@
         </thead>
         <tbody>
           @for (z of s.zones; track z.a.start; let k = $index) {
-            <tr (click)="cursorChange.emit(z.a.start)">
+            <tr (click)="zonePicked.emit(z.a)">
               <td>{{ k + 1 }}</td>
               <td class="n a">{{ metres(z.a.start) }} m</td>
               <td class="n b">

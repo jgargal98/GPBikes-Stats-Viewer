@@ -59,7 +59,8 @@ works.
    Off track no longer cancels laps on tracks with a second kind of kerb (see
    reference/README.md). *Done.*
 6. **Tables.** Corners, sectors with both ideal laps, crashes; exclusions kept in the
-   settings file.
+   settings file. Ideal laps open as lap A or B, and the sector count can be picked where
+   the game recorded no splits, as in the web viewer. *Done.*
 7. **Distribution.** A self-contained `.exe` published in GitHub Releases next to the
    plugin.
 8. **Retire the web viewer.** Remove `index.html` and `update_records.ps1` once the app

@@ -1,0 +1,121 @@
+/* Tables under the charts: sectors, corners and crashes */
+:host {
+  display: block;
+  margin-top: 28px;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 6px 0;
+  max-width: 110ch;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  min-width: 100%;
+}
+
+th,
+td {
+  padding: 5px 10px 5px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.a {
+  color: var(--a);
+}
+
+.b {
+  color: var(--b);
+}
+
+tr.is-a td:first-child {
+  box-shadow: inset 3px 0 var(--a);
+  padding-left: 8px;
+}
+
+tr.is-b td:first-child {
+  box-shadow: inset 3px 0 var(--b);
+  padding-left: 8px;
+}
+
+/* A heading per session, and a line where the rider went back to the pits */
+tr.session td {
+  padding-top: 14px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+tr.pits td {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+  border-bottom-style: dashed;
+}
+
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.tag.warn {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Purple: best of any bike; green: best of that bike */
+.pb {
+  color: var(--ideal);
+  font-weight: 600;
+}
+
+.ob {
+  color: var(--best);
+  font-weight: 600;
+}
+
+button.small {
+  padding: 1px 8px;
+  font-size: 0.75rem;
+  min-height: 0;
+}
+
+.empty {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* A crash value clearly beyond the laps that got through there */
+td.warn {
+  color: light-dark(#b45309, #fbbf24);
+  font-weight: 600;
+}

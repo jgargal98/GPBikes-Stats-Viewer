@@ -1,5 +1,6 @@
 import {
   ConditionsDto,
+  IdealLapDto,
   TelemetryLapDto,
   TelemetryRunDto,
   TelemetrySessionDto,
@@ -12,6 +13,36 @@ export interface LapEntry {
   lap: TelemetryLapDto;
   run: TelemetryRunDto;
   session: TelemetrySessionDto;
+}
+
+/** A bike's ideal lap, which can be opened as lap A or B like a ridden one. */
+export interface IdealEntry {
+  ideal: IdealLapDto;
+}
+
+/** What laps A and B can be: a lap ridden, or an ideal lap. */
+export type Pick = LapEntry | IdealEntry;
+
+export function isIdeal(pick: Pick): pick is IdealEntry {
+  return 'ideal' in pick;
+}
+
+export function pickId(pick: Pick): string {
+  return isIdeal(pick) ? pick.ideal.id : pick.lap.id;
+}
+
+export function pickTime(pick: Pick): number {
+  return isIdeal(pick) ? pick.ideal.time : pick.lap.time;
+}
+
+/** e.g. "R1 ideal (100 m slices)". */
+export function idealName(ideal: IdealLapDto): string {
+  return `${ideal.bike} ideal${ideal.slices ? ' (100 m slices)' : ''}`;
+}
+
+/** e.g. "R1 · sectors · 1:46.210", as the lap pickers list it. */
+export function idealLabel(ideal: IdealLapDto): string {
+  return `${ideal.bike} · ${ideal.slices ? '100 m slices' : 'sectors'} · ${lapTime(ideal.time)}`;
 }
 
 /** Laps drawn in grey behind A and B. */
@@ -77,26 +108,29 @@ export function lapLabel(lap: TelemetryLapDto): string {
     lap.invalid ? 'invalid' : '',
     lap.cutShort ? 'cut short' : '',
     lap.crashed ? 'crash' : '',
+    lap.excluded ? 'excluded' : '',
   ];
   return [`L${lap.number}`, lapTime(lap.time), ...flags.filter(Boolean)].join(' · ');
 }
 
-/** e.g. "R1 · L4 · 1:47.609". */
-export function lapName(entry: LapEntry): string {
-  return `${entry.session.bike} · L${entry.lap.number} · ${lapTime(entry.lap.time)}`;
+/** e.g. "R1 · L4 · 1:47.609", or "R1 ideal · 1:46.210". */
+export function lapName(pick: Pick): string {
+  return isIdeal(pick)
+    ? `${idealName(pick.ideal)} · ${lapTime(pick.ideal.time)}`
+    : `${pick.session.bike} · L${pick.lap.number} · ${lapTime(pick.lap.time)}`;
 }
 
 /**
  * Laps drawn in grey behind A and B: the five fastest without a crash among those
- * offered, or the rest of A's session.
+ * offered, or the rest of A's session. Laps the rider excluded never show.
  */
 export function ghostIds(
   entries: LapEntry[],
   mode: GhostMode,
-  a: LapEntry | undefined,
-  b: LapEntry | undefined,
+  a: Pick | undefined,
+  b: Pick | undefined,
 ): string[] {
-  const others = entries.filter((e) => e !== a && e !== b);
+  const others = entries.filter((e) => e !== a && e !== b && !e.lap.excluded);
   switch (mode) {
     case 'best':
       return others
@@ -105,7 +139,9 @@ export function ghostIds(
         .slice(0, 5)
         .map((e) => e.lap.id);
     case 'session':
-      return others.filter((e) => e.session === a?.session).map((e) => e.lap.id);
+      return a && !isIdeal(a)
+        ? others.filter((e) => e.session === a.session).map((e) => e.lap.id)
+        : [];
     default:
       return [];
   }
